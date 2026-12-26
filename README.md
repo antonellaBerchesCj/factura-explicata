@@ -41,4 +41,4 @@ Apoi deschide <http://localhost:8000>. Pe macOS și Linux, scrie `python3` în l
 
 ## Licență
 
-[MIT](LICENSE), © 2026 Avram Antonella. PDF.js, din `vendor/`, are licența Apache 2.0.
+[MIT](LICENSE), © 2026 Antonella. PDF.js, din `vendor/`, are licența Apache 2.0.
