@@ -15,7 +15,7 @@ const COMUNE = {
 };
 const CE = {
   curent: { ...COMUNE,
-    energie: ['Energia consumată', 'Curentul pe care l-ai folosit în casă: lumină, frigider, mașină de spălat și restul. Prețul este cel din contract. Este costul pe care îl poți micșora alegând altă ofertă.', 'furnizorul cu care ai contract'],
+    energie: ['Energia consumată', 'Curentul pe care l-ai folosit în casă: lumină, frigider, mașină de spălat și restul. Prețul este cel din contract. Diferă de la un furnizor la altul.', 'furnizorul cu care ai contract'],
     distributie: ['Distribuție', 'Drumul curentului prin zona ta, până în casă. Banii întrețin stâlpii, cablurile și contorul și plătesc reparațiile la pene. Prețul diferă de la o zonă a țării la alta.', 'distribuitorul din zona ta'],
     transport: ['Transport', 'Drumul lung al curentului, pe liniile de înaltă tensiune, de la centrale până aproape de orașul tău. Se numește și „extragere din rețea” (TL).', 'Transelectrica, compania care administrează liniile mari'],
     introducere: ['Introducerea în rețea', 'Taxa pentru ca centralele să trimită curentul în liniile mari. Unii furnizori o trec separat, alții o includ în prețul energiei. Se numește și TG.', 'Transelectrica, compania care administrează liniile mari'],
@@ -164,7 +164,7 @@ export function preturi(f, r) {
 
   const ia = t => poz.filter(t).sort((a, b) => b.v - a.v), tot = r.pF;
   const grup = [
-    ['Din contractul tău', 'Aici poți negocia sau alege altă ofertă.', ia(o => CONTRACT.includes(o.tip)), 'ctr'],
+    ['Din contractul tău', 'Prețuri stabilite în contractul semnat cu furnizorul tău, nu de stat. Pentru alt preț, vorbești direct cu furnizorul. Site-ul acesta doar explică factura: nu vinde oferte și nu schimbă contracte.', ia(o => CONTRACT.includes(o.tip)), 'ctr'],
     [fel === 'apa' ? 'Aprobate local' : 'Fixate de stat', fel === 'apa' ? 'Prețuri aprobate pentru localitatea ta. Nu le negociezi tu.' : 'Le plătește toată lumea, după consum. Nu le negociezi tu, dar scad dacă folosești mai puțin.', ia(o => !CONTRACT.includes(o.tip) && !ALTELE.includes(o.tip) && o.tip !== 'tva'), ''],
     ['Corecții și alte sume', 'Nu apar pe fiecare factură.', ia(o => ALTELE.includes(o.tip)), ''],
     ['Taxa de la final', 'Se adaugă peste toate costurile de mai sus.', ia(o => o.tip === 'tva'), ''],

@@ -18,7 +18,7 @@ export const EXPLICATII_BLOC = {
   gaz: ['Gaz', 'Gazul folosit în comun, împărțit între apartamente.', 'furnizorul de gaze, prin asociație', 'b_util'],
   curent: ['Curentul din spațiile comune', 'Lumina de pe scară, interfonul, liftul sau pompele. Nu este curentul din apartamentul tău, pe acela îl plătești separat.', 'furnizorul de curent al blocului', 'b_util'],
   lift: ['Lift', 'Întreținerea, verificările și reparațiile liftului.', 'firma care întreține liftul', 'b_admin'],
-  salubritate: ['Gunoi (salubritate)', 'Ridicarea și transportul gunoiului. Suma crește cu fiecare persoană declarată în apartament.', 'firma de salubritate', 'b_gunoi'],
+  salubritate: ['Salubritate (gunoi)', 'Ridicarea și transportul gunoiului. Suma crește cu fiecare persoană declarată în apartament.', 'firma de salubritate', 'b_gunoi'],
   administrare: ['Administrare', 'Munca administratorului: citește contoarele, calculează lista de plată și plătește facturile blocului.', 'administratorul sau firma de administrare', 'b_admin'],
   curatenie: ['Curățenie', 'Curățenia pe scară și în spațiile comune.', 'firma sau persoana care face curățenie', 'b_admin'],
   presedinte: ['Indemnizația președintelui', 'Plata pentru președintele asociației, care reprezintă blocul și semnează contractele. Suma se aprobă în adunarea generală.', 'președintele asociației, plus taxele aferente', 'b_admin'],
@@ -31,7 +31,7 @@ export const EXPLICATII_BLOC = {
   restanta: ['Restanță', 'Bani rămași de plată din lunile trecute.', 'asociația', 'b_altele'],
   altceva: ['Alt cost al blocului', 'Nu avem o explicație pregătită pentru acest rând. Întreabă administratorul ce acoperă.', '', 'b_altele'],
 };
-export const GRUPE_BLOC = { b_apa: 'Apă și canal', b_gunoi: 'Gunoi', b_util: 'Curent, căldură, gaz', b_admin: 'Administrare și curățenie', b_fond: 'Fonduri ale blocului', b_comision: 'Comisioane', b_altele: 'Alte costuri' };
+export const GRUPE_BLOC = { b_apa: 'Apă și canal', b_gunoi: 'Salubritate', b_util: 'Curent, căldură, gaz', b_admin: 'Administrare și curățenie', b_fond: 'Fonduri ale blocului', b_comision: 'Comisioane', b_altele: 'Alte costuri' };
 export const CE_GRUPE_BLOC = { b_apa: 'inclusiv apa de ploaie', b_gunoi: 'după numărul de persoane', b_util: 'consumul blocului, partea ta', b_admin: 'oamenii care se ocupă de bloc', b_fond: 'rezerve pentru lucrări', b_comision: 'pentru plăți și încasări', b_altele: '' };
 
 const CONTINE = {
