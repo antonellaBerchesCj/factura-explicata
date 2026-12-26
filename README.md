@@ -33,22 +33,11 @@ py -m http.server 8000
 
 Apoi deschide <http://localhost:8000>. Pe macOS și Linux, scrie `python3` în loc de `py`.
 
-## Publicare gratuită
-
-Pe GitHub: Settings → Pages → „Deploy from a branch” → `main` și `/ (root)` → Save.
-
-Merge și pe Cloudflare Pages sau Netlify, fără comandă de build. Acolo se aplică și protecțiile din fișierul `_headers`.
-
-## Actualizarea tarifelor
-
-Tarifele la curent sunt în `tarife.js`, în lei/kWh, fără TVA. Când apare un ordin ANRE nou, adaugă o linie pentru perioada nouă, păstrează liniile vechi și schimbă data din `ACTUALIZAT`. Textele despre 2027 sunt în `preturi.js`.
-
-O parte din valori provin din presă și trebuie confirmate în ordinele ANRE.
-
 ## Limite
 
 - Verificările sunt orientative. O diferență nu înseamnă automat că factura este greșită.
 - Tarifele oficiale sunt comparate doar la curent, pentru facturi din 2025, 2026 și 2027.
+- O parte din tarife provin din presă și trebuie confirmate în ordinele ANRE.
 - Nu verifică energia livrată în rețea de prosumatori.
 
 ## Ai găsit o greșeală?
