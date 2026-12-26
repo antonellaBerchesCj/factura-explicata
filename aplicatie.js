@@ -88,12 +88,13 @@ const JUDETE = {
   oltenia: 'Argeș, Dolj, Gorj, Mehedinți, Olt, Teleorman, Vâlcea',
   rer: 'Arad, București, Caraș-Severin, Călărași, Constanța, Giurgiu, Hunedoara, Ialomița, Ilfov, Timiș, Tulcea',
 };
+const azi = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 // Doar pentru „Nu am PDF, scriu cifrele”.
 function campuri() {
   const jud = Object.entries(JUDETE).flatMap(([z, l]) => l.split(', ').map(j => [j, z])).sort((x, y) => x[0].localeCompare(y[0], 'ro'));
   $('campuri').innerHTML = CAMPURI.map(([k, l, t], i) => `<label>${l}${i < OBLIG ? '' : ' <span class="mut" style="font-weight:400">opțional</span>'}${t === 'j'
     ? `<select id="c_${k}"><option value="">Alege județul</option>${jud.map(([j, z]) => `<option value="${z}">${j}</option>`).join('')}</select>`
-    : `<input id="c_${k}" ${t === 'd' ? 'type="date"' : `inputmode="decimal" autocomplete="off"${k === 'pretEnergie' ? ' placeholder="de exemplu 0,60"' : k === 'consum' ? ' placeholder="de exemplu 150"' : ''}`}>`}</label>`).join('');
+    : `<input id="c_${k}" ${t === 'd' ? `type="date" min="2025-01-01" max="${azi()}"` : `inputmode="decimal" autocomplete="off"${k === 'pretEnergie' ? ' placeholder="de exemplu 0,60"' : k === 'consum' ? ' placeholder="de exemplu 150"' : ''}`}>`}</label>`).join('');
   spuneMan('');
 }
 const spuneMan = (t, camp) => {
@@ -114,7 +115,12 @@ $('fman').onsubmit = e => {
   }
   if (!(n.consum > 0)) return spuneMan('Consumul trebuie să fie mai mare decât 0.', 'consum');
   if (!(n.pretEnergie >= 0.05 && n.pretEnergie <= 5)) return spuneMan('Prețul energiei pare greșit. Scrie-l în lei pentru un kWh, de exemplu 0,60.', 'pretEnergie');
+  for (const k of ['deLa', 'panaLa']) if (n[k] > azi()) return spuneMan('Perioada de pe factură nu poate fi în viitor. Alege cel târziu data de azi.', k);
   if (n.panaLa < n.deLa) return spuneMan('Data de sfârșit este înaintea celei de început.', 'panaLa');
+  for (const k of ['indexVechi', 'indexNou']) if (n[k] < 0) return spuneMan('Indexul de pe contor nu poate fi negativ.', k);
+  if ((n.indexVechi == null) !== (n.indexNou == null)) return spuneMan('Scrie ambele indexuri sau lasă-le goale pe amândouă.', n.indexVechi == null ? 'indexVechi' : 'indexNou');
+  if (n.indexVechi > n.indexNou) return spuneMan('Indexul vechi trebuie să fie mai mic sau egal cu cel nou. Dacă ți s-a schimbat contorul, lasă ambele câmpuri goale.', 'indexVechi');
+  if (n.totalLuna <= 0) return spuneMan('Totalul lunii trebuie să fie mai mare decât 0.', 'totalLuna');
   if (n.deLa < '2025-01-01' || n.panaLa > '2027-12-31') return spuneMan('Avem tarife oficiale doar pentru 2025, 2026 și 2027. Alege o perioadă din acești ani.', n.deLa < '2025-01-01' ? 'deLa' : 'panaLa');
   spuneMan('');
   extra = { pretEnergie: n.pretEnergie }; n.zona = n.judet; delete n.judet; delete n.pretEnergie;
@@ -171,7 +177,7 @@ function arata() {
       + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${esc(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.factura ? `<p class="mut sm">${esc(o.factura)}</p>` : ''}</li>`;
     $('grp').innerHTML = P.grup.map(([t, su, l, c]) => `<div class="${c}"><h3>${t}</h3><p class="mut">${su}</p><ul>${l.map(rn).join('')}</ul></div>`).join('');
     const A = P.anNou; $('an27').hidden = !A;
-    $('ef').innerHTML = !A ? '' : `<h2>Ce se schimbă din 1 ianuarie 2027</h2><p><b>Curentul se scumpește: plătești mai mult pentru fiecare kWh, chiar dacă folosești la fel de mult.</b> Cresc mai ales distribuția și transportul. ${A.veche ? 'Factura ta este mai veche, așa că mai jos comparăm prețurile din decembrie 2026 cu cele noi,' : 'Mai jos vezi diferența'} la consumul tău de ${A.consum} kWh.</p>${A.total ? `<p class="tot">${A.veche ? 'Față de decembrie 2026' : 'În total'}: ${esc(A.total)} pe factură, cu TVA</p>${A.nouLei ? `<p class="tot">${A.scazut ? 'Consumul din perioada aceasta ar fi costat' : 'Factura aceasta ar fi fost'} ${esc(A.nouLei)}, în loc de ${esc(A.acumLei)}</p>` : ''}<p class="mut sm">Fără schimbări la prețul energiei, certificate verzi și acciză, unde valorile noi nu sunt sigure.${r.sold > 0 ? ' Sumele vechi nu sunt incluse.' : ''}${A.veche && A.nouLei ? ' Între data facturii și decembrie 2026 s-au mai schimbat prețuri, iar TVA este acum 21%. De aceea, diferența față de factura ta este alta.' : ''}</p>` : ''}`
+    $('ef').innerHTML = !A ? '' : `<h2>Ce se schimbă din 1 ianuarie 2027</h2><div class="ant${A.total ? '' : ' un'}"><div><p><b>Curentul se scumpește: plătești mai mult pentru fiecare kWh, chiar dacă folosești la fel de mult.</b> Cresc mai ales distribuția și transportul. ${A.veche ? 'Factura ta este mai veche, așa că mai jos comparăm prețurile din decembrie 2026 cu cele noi,' : 'Mai jos vezi diferența'} la consumul tău de ${A.consum} kWh.</p>${A.total ? `<p class="mut sm">Fără schimbări la prețul energiei, certificate verzi și acciză, unde valorile noi nu sunt sigure.${r.sold > 0 ? ' Sumele vechi nu sunt incluse.' : ''}${A.veche && A.nouLei ? ' Între data facturii și decembrie 2026 s-au mai schimbat prețuri, iar TVA este acum 21%. De aceea, diferența față de factura ta este alta.' : ''}</p>` : ''}</div>${A.total ? `<div class="cut"><p>${A.veche ? 'Față de decembrie 2026' : 'În total, pe factură'}</p><p class="tot">${esc(A.total)}</p><p class="mut">cu TVA</p>${A.nouLei ? `<p class="ar">${A.scazut ? 'Consumul din perioada aceasta ar fi costat' : 'Factura aceasta ar fi fost'} <b>${esc(A.nouLei)}</b>, în loc de <span>${esc(A.acumLei)}.</span></p>` : ''}</div>` : ''}</div>`
       + `<div class="an">${A.grupe.map(g => `<div><h4>${g.t}</h4><ul>${g.l.map(([a, b, c]) => `<li><div><b>${esc(a)}</b><span class="mut">${esc(b)}</span></div>${c ? `<b class="su">${esc(c)}</b>` : ''}</li>`).join('')}</ul></div>`).join('')}</div>`;
     $('notapret').textContent = P.nota;
   }
