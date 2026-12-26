@@ -40,10 +40,6 @@ Apoi deschide <http://localhost:8000>. Pe macOS și Linux, scrie `python3` în l
 - O parte din tarife provin din presă și trebuie confirmate în ordinele ANRE.
 - Nu verifică energia livrată în rețea de prosumatori.
 
-## Ai găsit o greșeală?
-
-Deschide un „Issue” și spune ce furnizor ai și ce cifră a ieșit greșit. **Nu încărca factura și nu scrie date personale**, pentru că oricine le poate vedea.
-
 ## Licență
 
 [MIT](LICENSE), © 2026 Avram Antonella. PDF.js, din `vendor/`, are licența Apache 2.0.
