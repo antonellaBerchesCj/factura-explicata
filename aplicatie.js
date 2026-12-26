@@ -2,7 +2,7 @@ import { citeste, variante } from './cititor.js';
 import { analizeaza as analizeazaCurent, lei, nr, zi, EXPLICATII as EX_CURENT, GRUPE as GR_CURENT } from './reguli.js';
 import { citesteApa, analizeazaApa, EXPLICATII_APA, GRUPE_APA } from './apa.js';
 import { citesteGaz, analizeazaGaz, EXPLICATII_GAZ } from './gaz.js';
-import { citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
+import { inseamna, citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
 import { preturi, detaliu } from './preturi.js';
 import { FELURI, CAMPURI, JUDETE, AJUTOR, MINIM, greseala, construieste, verificaManual } from './manual.js';
 import { tipScris, tipFactura } from './tip.js';
@@ -180,7 +180,7 @@ function arata() {
   if (P) {
     $('mari').innerHTML = P.mari.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
     const rn = o => `<li><div class="cap2"><h4>${lege(o.nume)}</h4><div class="pr"><b>${esc(o.suma)}</b>${o.cuTva ? '<span>fără TVA</span>' : ''}${o.proc ? `<span>${o.proc}</span>` : ''}</div></div><p>${lege(o.ce)}</p>`
-      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ...(o.extra || []), ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${lege(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.link ? `<p class="sm"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Detalii pe eon.ro</a> · <a href="${esc(o.iesire)}" target="_blank" rel="noopener noreferrer">Ieșire din contract</a></p>` : ''}${o.factura ? `<p class="mut sm">${lege(o.factura)}</p>` : ''}</li>`;
+      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ...(o.extra || []), ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${esc(a)}</dt><dd>${lege(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.link ? `<p class="sm"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Detalii pe eon.ro</a> · <a href="${esc(o.iesire)}" target="_blank" rel="noopener noreferrer">Ieșire din contract</a></p>` : ''}${o.factura ? `<p class="mut sm">${lege(o.factura)}</p>` : ''}</li>`;
     $('grp').innerHTML = P.grup.map(([t, su, l, c]) => `<div class="${c}"><h3>${t}</h3><p class="mut">${su}</p><ul>${l.map(rn).join('')}</ul></div>`).join('');
     const A = P.anNou; $('an27').hidden = !A;
     const lst = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} și ${l.at(-1)}` : l[0]);
@@ -214,7 +214,7 @@ function arata() {
   const descrie = a => {
     const k = a.tip === 'altceva' || a.tip === 'serviciu' ? a.tip + a.nume : a.tip, nou = !vazute.has(k); vazute.add(k);
     const ce = nou ? (eBloc(f) ? EXPLICATII_BLOC[a.tip][1] : detaliu(f, a)) : (eBloc(f) && a.um !== 'm³') || (!a.interval && !eBloc(f)) ? `Tot la „${explica(a)[0]}”, explicat mai sus.` : `La fel ca mai sus, ${a.interval ? 'pentru altă perioadă' : 'pentru alt contor'}.`;
-    return [ce, a.interval && (a.interval[0] !== f.deLa || a.interval[1] !== f.panaLa) && `Perioada: ${per(a)}.`].filter(Boolean).join(' ');
+    return [eBloc(f) && !manual && ['apa', 'apacalda', 'canal', 'meteo', 'comisionplata'].includes(a.tip) && inseamna(a) && `Înseamnă: ${inseamna(a)}.`, ce, a.interval && (a.interval[0] !== f.deLa || a.interval[1] !== f.panaLa) && `Perioada: ${per(a)}.`].filter(Boolean).join(' ');
   };
   $('tb').innerHTML = r.R.map(a => { const q = a.q == null || a.um === 'lei' ? '' : nr(a.q, 3) + uni(a), p = a.p == null || a.um === 'lei' ? '' : a.p.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     return `<tr><td><b>${esc((a.tip === 'serviciu' || eBloc(f)) && a.nume ? a.nume : explica(a)[0])}</b><small>${lege(descrie(a))}</small></td><td>${q}</td><td>${p}</td><td>${nr2(a.v)}</td>${q ? `<td class="calc">${q} × ${p} lei</td>` : ''}</tr>`; }).join('');

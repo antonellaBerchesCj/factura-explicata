@@ -44,9 +44,9 @@ const CONTINE = {
 const tipBloc = (k, s, um) =>
   /penaliz|penalit|majorar/.test(k) ? 'penalizari' : /restant/.test(k) ? 'restanta' : /rulment/.test(k) ? 'rulment' : /reparati|foddereparatii/.test(k) ? 'reparatii'
   : /meteo|pluvial/.test(k) ? 'meteo' : /corecti|diferent|pierder/.test(k) ? 'corectie' : /comision/.test(k) ? (/plata|transfer|incasar|bancar/.test(k) ? 'comisionplata' : 'comision')
-  : /cenzor/.test(k) ? 'cenzor' : /president|presedinte/.test(k) ? 'presedinte' : /administr/.test(k) ? 'administrare' : /curaten/.test(k) ? 'curatenie' : /salubri|gunoi|menajer/.test(k) ? 'salubritate'
-  : /lift|ascensor/.test(k) ? 'lift' : /canal/.test(k) ? 'canal' : /caldura|incalzire/.test(k) || um === 'Gcal' ? 'caldura' : /apacalda|^acm?/.test(k) || (um === 'm³' && /apacalda/.test(s)) ? 'apacalda'
-  : /aparece|^ar/.test(k) || (um === 'm³' && /apa/.test(s)) ? 'apa' : /gaz/.test(k) ? 'gaz' : /energie|curent|iluminat/.test(k) ? 'curent' : 'altceva';
+  : /cenzor/.test(k) ? 'cenzor' : /president|presedinte/.test(k) ? 'presedinte' : /administr/.test(k) ? 'administrare' : /curaten/.test(k) ? 'curatenie' : /salubri|gunoi|deseu/.test(k) || (/menajer/.test(k) && !/apa|canal|^acm?/.test(k)) ? 'salubritate'
+  : /lift|ascensor/.test(k) ? 'lift' : /canal/.test(k) ? 'canal' : /caldura|incalzire/.test(k) || um === 'Gcal' ? 'caldura' : /apacalda/.test(k) || (um === 'm³' && /^acm?/.test(k)) || (um === 'm³' && /apacalda/.test(s)) ? 'apacalda'
+  : /aparece/.test(k) || (um === 'm³' && /^ar/.test(k)) || (um === 'm³' && /apa/.test(s)) ? 'apa' : /gaz/.test(k) ? 'gaz' : /energie|curent|iluminat/.test(k) ? 'curent' : 'altceva';
 
 export function citesteBloc(pagini) {
   const L = randuri(pagini), tot = L.map(r => r.k).join('|'), f = { fel: 'bloc', randuri: [], furnizor: 'Asociația de proprietari' };
@@ -70,6 +70,23 @@ export function citesteBloc(pagini) {
   f.apaContor = vol('apa') + vol('apacalda'); f.corectie = vol('corectie'); f.apaPlatita = rot(f.apaContor + f.corectie, 3);
   f.persoane = f.randuri.find(r => r.um === 'pers')?.q; f.cota = f.randuri.find(r => r.um === 'cota')?.q;
   return f;
+}
+
+// Ce înseamnă numele scurt de pe nota de plată: „AR baie” = apă rece, contorul din baie.
+const LOC = [[/bucatari/, 'din bucătărie'], [/baiemare/, 'din baia mare'], [/baiemica/, 'din baia mică'], [/baie/, 'din baie'], [/wc|toalet/, 'din toaletă'], [/hol/, 'din hol'], [/camar/, 'din cămară'], [/balcon/, 'de pe balcon']];
+export function inseamna(x) {
+  const k = cheie(x.nume || '');
+  if (x.tip === 'apa' || x.tip === 'apacalda') {
+    const fel = x.tip === 'apa' ? 'apă rece' : 'apă caldă', rest = k.replace(/^(aparece|apacalda|acm|ac|ar|apa)(menajera)?/, ''), loc = LOC.find(([r]) => r.test(rest));
+    return loc ? `${fel}, contorul ${loc[1]}` : /^\d{1,2}$/.test(rest) ? `${fel}, contorul ${rest}` : /^a[rc]m?(?!a)/.test(k) ? `${fel}${rest ? ', de la un contor din apartament' : ''}` : '';
+  }
+  if (x.tip === 'canal') return /cald/.test(k) ? 'canalizarea pentru apa caldă folosită' : /rece/.test(k) ? 'canalizarea pentru apa rece folosită' : '';
+  if (x.tip === 'meteo') return 'apa de ploaie care ajunge în canalizare';
+  if (x.tip === 'corectie') return `partea ta din diferența dintre contorul blocului și contoarele din apartamente${/rece/.test(k) ? ', la apa rece' : /cald/.test(k) ? ', la apa caldă' : ''}`;
+  if (x.tip === 'curent') return 'curentul din spațiile comune, nu cel din apartament';
+  if (x.tip === 'comisionplata') return /transfer/.test(k) ? 'taxa pentru mutarea banilor încasați în contul asociației' : /factur/.test(k) ? 'taxa pentru plata facturilor' : /din\d/.test(k) ? 'taxa pentru plata făcută la data scrisă' : 'taxa pentru o plată sau o încasare';
+  if (x.tip === 'comision') return 'nu scrie pentru ce este, întreabă administratorul';
+  return '';
 }
 
 export function analizeazaBloc(f) {
@@ -124,7 +141,8 @@ export function preturiBloc(f, r) {
       return { include: ct[0], nuInclude: ct[1], nume: xs[0].tip === 'altceva' ? xs[0].nume : nume, suma: `${n(v, 2)} lei`, v, proc: v > 0 && r.totalLuna > 0 ? `${v / r.totalLuna < 0.01 ? 'sub 1' : Math.round(v / r.totalLuna * 100)}% din total` : '',
         ce: ce + (xs[0].tip === 'corectie' ? (v <= 0 ? ' Luna aceasta este în favoarea ta.' : ' Luna aceasta plătești în plus.') : ''), cine,
         calcul: unP && um === 'm³' && xs.length > 1 ? `${xs.map(x => nr(x.q, 3)).join(' + ')} = ${nr(q, 3)} m³ × ${n(xs[0].p)} lei` : um === 'lei' ? '' : um === 'ap' ? (xs.length === 1 ? 'Sumă fixă pe apartament' : `${xs.map(x => n(x.v, 2)).join(' + ')} lei`) : xs.map(x => `${nr(x.q, 3)} ${U[um] || um} × ${n(x.p)} lei`).join(' și '),
-        pret: um === 'm³' && unP ? `${n(xs[0].p)} lei/m³` : '', factura: f.manual ? '' : `Pe notă scrie ${[...new Set(xs.map(x => `„${x.nume}”`))].join(', ')}.` };
+        pret: um === 'm³' && unP ? `${n(xs[0].p)} lei/m³` : '', extra: f.manual ? [] : xs.map(x => [`„${x.nume}”`, inseamna(x), x]).filter((a, i, L) => a[1] && L.findIndex(b => b[0] === a[0]) === i).map(([a, b, x]) => [a, `${b}${xs.filter(y => y.nume === x.nume).length === 1 && xs.length > 1 ? `: ${n(x.v, 2)} lei` : ''}`]),
+        factura: f.manual || xs.every(x => inseamna(x)) ? '' : `Pe notă scrie ${[...new Set(xs.map(x => `„${x.nume}”`))].join(', ')}.` };
     }).sort((a, b) => b.v - a.v), c];
   }).filter(g => g[2].length);
   const pu = t => f.randuri.find(x => x.tip === t && x.um === 'm³')?.p, pa = pu('apa'), pc = pu('canal'), pers = f.randuri.filter(x => x.um === 'pers').reduce((a, x) => a + x.v, 0);
