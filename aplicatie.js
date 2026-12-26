@@ -189,10 +189,10 @@ function arata() {
   $('pie').innerHTML = g.length ? pie(g, s, pc) : '';
   $('legenda').innerHTML = g.map(([k, v]) => `<div style="border-color:${CUL[k][0]}">${GRUPE[k]}<b>${esc(lei(v))}</b><span class="mut sm">${pc(v)} din total</span><span class="mut sm ce">${k === 'furnizor' && r.R.some(a => a.tip === 'limitare' || (a.tip === 'energie' && /oug/i.test(a.nume))) ? 'curentul folosit, la prețul plafonat prin lege' : CEG[k] || ''}</span></div>`).join('');
   // verificări
-  $('tver').textContent = ver.length ? (ver.length === 1 ? 'Un lucru merită verificat' : `${ver.length} lucruri merită verificate`) : ok.length ? 'Calculele pe care le-am putut verifica se potrivesc' : 'Avem prea puține cifre pentru verificări';
+  $('tver').textContent = ver.length ? (ver.length === 1 ? 'Un lucru merită verificat' : `${ver.length} lucruri merită verificate`) : ok.length ? '' : 'Avem prea puține cifre pentru verificări';
   const av = [f.prosumator && 'Factura pare de prosumator. Compensarea energiei livrate are reguli separate, pe care nu le verificăm.', f.locuri > 1 && `Factura conține ${f.locuri} locuri de consum. Rezultatul poate amesteca datele lor.`].filter(Boolean);
   $('ver').innerHTML = av.map(a => `<div class="ck"><h3>Atenție la acest tip de factură</h3><p>${esc(a)}</p></div>`).join('') + ver.map(c => `<article class="ck"><h3>${esc(c.titlu)}${c.dif > 0.05 ? `<span>circa ${esc(lei(c.dif))}</span>` : ''}</h3><p>${esc(c.text)}</p>${c.normal ? `<p><b>Poate fi normal.</b> ${esc(c.normal)}</p>` : ''}${c.faci ? `<p><b>Ce poți face.</b> ${esc(c.faci)}</p>` : ''}</article>`).join('');
-  $('rau').hidden = !ver.length && !av.length && ok.length > 0; $('bine').hidden = ver.length > 0 || av.length > 0;
+  $('rau').hidden = !ver.length && !av.length && ok.length > 0;
   if (!ver.length && av.length) $('tver').textContent = 'De știut';
   $('okb').hidden = !ok.length; $('nub').hidden = !nu.length;
   const li = c => `<li><b>${esc(c.titlu)}</b>${esc(c.text)}</li>`; $('ok').innerHTML = ok.map(li).join(''); $('nu').innerHTML = nu.map(li).join('');
@@ -220,4 +220,4 @@ const nr2 = n => n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFr
 
 // ---------- copiere ----------
 async function copiaza(b, t) { const v = b.dataset.t ||= b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiat'; } catch { b.textContent = 'Nu s-a putut copia'; } setTimeout(() => { b.textContent = v; }, 2000); }
-$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('rau').hidden ? $('bine').textContent : $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));
+$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));
