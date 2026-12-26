@@ -164,10 +164,14 @@ function arata() {
   $('ctx').textContent = [exemplu && 'Exemplu cu o factură inventată', f.furnizor && !exemplu && f.furnizor, f.numar && `factura ${f.numar}`, f.luna ? f.luna : f.deLa && f.panaLa && `${zi(f.deLa)} – ${zi(f.panaLa)}`, !f.deLa && f.emisa && `din ${zi(f.emisa)}`].filter(Boolean).join(' · ');
   $('total').textContent = r.totalPlata != null ? lei(r.totalPlata) : 'Nu am găsit suma';
   const vechi = r.totalPlata != null && r.totalLuna != null ? Math.round((r.totalPlata - r.totalLuna) * 100) / 100 : 0;
+  // bani plătiți în plus sau în avans, scăzuți acum
+  const credit = vechi < -0.05 && !r.scazut && !f.doarRegularizare && r.totalLuna > 0, tp = r.totalPlata;
+  $('soc').hidden = f.doarRegularizare || !r.totalLuna || Math.abs(vechi) <= 0.05;
+  $('soc').innerHTML = [['Costul acestei facturi', r.totalLuna], [vechi > 0 ? 'Sume mai vechi' : f.sold < 0 ? 'Aveai deja la furnizor' : 'Sume scăzute', vechi], ['De plată', tp]].map(([a, b], i) => `<div><span>${a}</span><b>${i === 1 ? (b > 0 ? '+ ' : '− ') : ''}${esc(lei(i === 1 ? Math.abs(b) : b || 0))}</b></div>`).join('');
   $('fraza').textContent = [
-    r.totalPlata != null && r.totalPlata < 0 ? 'Suma este negativă: furnizorul îți datorează bani sau îi scade din facturile viitoare.' : '',
-    r.scazut ? `Consumul din această perioadă costă ${lei(r.costConsum)}, dar ${lei(-r.scazut)} fuseseră deja facturați pe estimare și se scad.` : r.totalLuna == null ? '' : f.doarRegularizare ? `Factura aceasta este doar o corecție de ${lei(r.totalLuna)}.${vechi > 0.05 ? ` Restul de ${lei(vechi)} vine din facturi mai vechi.` : ''}` : vechi > 0.05 ? `Din ei, ${lei(r.totalLuna)} sunt pentru perioada aceasta, iar ${lei(vechi)} sunt sume mai vechi sau suplimentare.` : vechi < -0.05 ? `Perioada aceasta costă ${lei(r.totalLuna)}, din care s-au scăzut ${lei(-vechi)}.` : r.estimat && f.totalLuna == null ? 'Este o estimare din consum și din tarifele cunoscute de noi.' : eBloc(f) ? 'Este partea ta din cheltuielile blocului.' : f.sold == null ? 'Nu am găsit pe factură sume vechi de plată.' : 'Toată suma este pentru perioada aceasta. Nu ai sume vechi de plată.',
-    f.scadenta ? `Termen de plată: ${zi(f.scadenta)}.` : ''].filter(Boolean).join(' ');
+    r.totalPlata != null && r.totalPlata < 0 && !credit ? 'Suma este negativă: furnizorul îți datorează bani sau îi scade din facturile viitoare.' : '',
+    r.scazut ? `Consumul din această perioadă costă ${lei(r.costConsum)}, dar ${lei(-r.scazut)} fuseseră deja facturați pe estimare și se scad.` : r.totalLuna == null ? '' : f.doarRegularizare ? `Factura aceasta este doar o corecție de ${lei(r.totalLuna)}.${vechi > 0.05 ? ` Restul de ${lei(vechi)} vine din facturi mai vechi.` : ''}` : vechi > 0.05 ? `Din ei, ${lei(r.totalLuna)} sunt pentru perioada aceasta, iar ${lei(vechi)} sunt sume mai vechi sau suplimentare.` : credit ? `${tp > 0 ? `Mai ai de plată ${lei(tp)}.` : tp < 0 ? `Nu ai nimic de plătit acum, iar ${lei(-tp)} îți rămân la furnizor.` : 'Nu ai nimic de plătit acum.'} Factura costă ${lei(r.totalLuna)}, dar ${f.sold < 0 ? `aveai deja ${lei(-vechi)} la furnizor, dintr-o plată în plus sau în avans` : `s-au scăzut ${lei(-vechi)}`}.` : vechi < -0.05 ? `Perioada aceasta costă ${lei(r.totalLuna)}, din care s-au scăzut ${lei(-vechi)}.` : r.estimat && f.totalLuna == null ? 'Este o estimare din consum și din tarifele cunoscute de noi.' : eBloc(f) ? 'Este partea ta din cheltuielile blocului.' : f.sold == null ? 'Nu am găsit pe factură sume vechi de plată.' : 'Toată suma este pentru perioada aceasta. Nu ai sume vechi de plată.',
+    f.scadenta && !(tp != null && tp <= 0) ? `Termen de plată: ${zi(f.scadenta)}.` : ''].filter(Boolean).join(' ');
   $('cifre').innerHTML = [['Consum pe zi', r.peZi > 0 && `${nr(r.peZi, 1)} kWh`], ['Cost pe zi', !f.doarRegularizare && r.leiZi > 0 && lei(r.leiZi)], ['Economisit prin lege', r.casa > 0 && lei(r.casa)], ['Partea fixă, cu TVA', r.fix > 0 && lei(r.fix)], ['Partea fixă din total', r.fix > 0 && r.totalLuna > 0 && `${Math.round(r.fix / r.totalLuna * 100)}%`]].filter(a => a[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
   // prețurile: contract, stat, 2027
   const P = eBloc(f) ? preturiBloc(f, r) : preturi(f, r); $('preturi').hidden = !P; $('an27').hidden = true;
@@ -184,6 +188,8 @@ function arata() {
   // graficul rotund
   const g = Object.entries(r.G).filter(([, v]) => v > 0), s = g.reduce((a, b) => a + b[1], 0);
   $('impartire').hidden = !g.length;
+  $('tpie').textContent = r.totalLuna != null && Math.abs(s - r.totalLuna) < 0.06 ? `Din ce e format costul de ${lei(r.totalLuna)}` : 'Din ce e format costul';
+  $('npie').textContent = r.tva ? 'Fiecare cost este fără TVA. TVA apare separat, iar împreună dau costul întreg.' : '';
   const ord = Object.keys(GRUPE); g.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
   const pc = v => (v / s < 0.01 ? 'sub 1%' : `${Math.round(v / s * 100)}%`);
   $('pie').innerHTML = g.length ? pie(g, s, pc) : '';
