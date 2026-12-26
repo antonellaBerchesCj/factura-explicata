@@ -134,7 +134,7 @@ export function analizeaza(f, x = {}) {
     const bune = [], dif = [], fara = [];
     let zonaGasita = zona;
     for (const tip of TARIFATE) {
-      const rs = R.filter(r => r.tip === tip && r.q && !r.dedus); if (!rs.length) continue;
+      const rs = R.filter(r => r.tip === tip && r.q > 0 && !r.dedus); if (!rs.length) continue;
       const per = {}; rs.forEach(r => { const i = r.interval || [f.deLa, f.panaLa]; (per[i] ||= { i, p: 0, q: r.q, v: 0, et: new Set() }); const o = per[i];
         if (!o.et.has(r.nume + r.p)) { o.p += tip === 'distributie' || !o.et.size ? r.p : 0; o.et.add(r.nume + r.p); } o.v += r.v; });
       for (const o of Object.values(per)) {

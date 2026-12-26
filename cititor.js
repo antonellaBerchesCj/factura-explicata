@@ -303,6 +303,9 @@ export function citeste(pagini) {
   }
   f.randuri = R.map(r => (r.tip === 'penalitati' && f.bazaTva != null && f.faraTva - f.bazaTva > 0.004 && Math.abs(f.faraTva - f.bazaTva - r.v) < 0.02 ? { ...r, cota: 0 } : r.q == null && f.consum && !SIMPLE.includes(r.tip) ? { ...r, q: f.consum, p: r.v / f.consum, dedus: true } : r));
   // sumele estimate anterior: un singur rând, scăzut din costul consumului
+  // dacă aceiași kWh apar cu plus și cu minus pe aceeași factură, rămân rânduri obișnuite: împreună dau consumul facturat
+  const eAct = f.randuri.filter(r => r.tip === 'energie' && r.q);
+  if (f.consum && eAct.some(r => r.vechi) && Math.abs(eAct.reduce((s, r) => s + r.q, 0) - f.consum) < 1) f.randuri = f.randuri.map(r => { if (!r.vechi) return r; const { vechi, ...x } = r; return { ...x, p: rot(r.v / r.q, 6) }; });
   const ve = f.randuri.filter(r => r.vechi);
   if (ve.length) {
     const iv = ve.map(r => r.interval).filter(Boolean);
