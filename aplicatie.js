@@ -9,6 +9,8 @@ import { ACTUALIZAT } from './tarife.js';
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// textul, cu link spre lege oriunde apare „OUG 12/2026”
+const lege = s => esc(s).replace(/OUG (?:nr\. ?)?12\/2026/g, t => `<a href="https://legislatie.just.ro/public/DetaliiDocument/308129" target="_blank" rel="noopener noreferrer">${t}</a>`);
 // Culorile graficului: [culoarea, culoarea textului scris pe ea]
 const PL = (n, t) => [`var(--p${n})`, t], ALB = '#fff', NEGRU = '#06222e';
 const CUL = { furnizor: PL(1, ALB), gaz: PL(1, ALB), apa: PL(1, ALB), retea: PL(2, NEGRU), canal: PL(2, NEGRU), taxe: PL(3, NEGRU), fix: PL(7, NEGRU), corectii: PL(4, ALB), altele: PL(8, NEGRU), tva: PL(5, ALB), b_apa: PL(1, ALB), b_gunoi: PL(2, NEGRU), b_util: PL(3, NEGRU), b_admin: PL(4, ALB), b_fond: PL(5, ALB), b_comision: PL(7, NEGRU), b_altele: PL(8, NEGRU) };
@@ -181,8 +183,8 @@ function arata() {
   const P = eBloc(f) ? preturiBloc(f, r) : preturi(f, r); $('preturi').hidden = !P; $('an27').hidden = true;
   if (P) {
     $('mari').innerHTML = P.mari.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
-    const rn = o => `<li><div class="cap2"><h4>${esc(o.nume)}</h4><div class="pr"><b>${esc(o.suma)}</b>${o.cuTva ? '<span>fără TVA</span>' : ''}${o.proc ? `<span>${o.proc}</span>` : ''}</div></div><p>${esc(o.ce)}</p>`
-      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ...(o.extra || []), ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${esc(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.link ? `<p class="sm"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Detalii pe eon.ro</a> · <a href="${esc(o.iesire)}" target="_blank" rel="noopener noreferrer">Ieșire din contract</a></p>` : ''}${o.factura ? `<p class="mut sm">${esc(o.factura)}</p>` : ''}</li>`;
+    const rn = o => `<li><div class="cap2"><h4>${lege(o.nume)}</h4><div class="pr"><b>${esc(o.suma)}</b>${o.cuTva ? '<span>fără TVA</span>' : ''}${o.proc ? `<span>${o.proc}</span>` : ''}</div></div><p>${lege(o.ce)}</p>`
+      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ...(o.extra || []), ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${lege(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.link ? `<p class="sm"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Detalii pe eon.ro</a> · <a href="${esc(o.iesire)}" target="_blank" rel="noopener noreferrer">Ieșire din contract</a></p>` : ''}${o.factura ? `<p class="mut sm">${lege(o.factura)}</p>` : ''}</li>`;
     $('grp').innerHTML = P.grup.map(([t, su, l, c]) => `<div class="${c}"><h3>${t}</h3><p class="mut">${su}</p><ul>${l.map(rn).join('')}</ul></div>`).join('');
     const A = P.anNou; $('an27').hidden = !A;
     $('ef').innerHTML = !A ? '' : `<h2>Ce se schimbă din 1 ianuarie 2027</h2><div class="ant${A.total ? '' : ' un'}"><div><p><b>Curentul se scumpește: plătești mai mult pentru fiecare kWh, chiar dacă folosești la fel de mult.</b> Cresc mai ales distribuția și transportul. ${A.veche ? 'Factura ta este mai veche, așa că mai jos comparăm prețurile din decembrie 2026 cu cele noi,' : 'Mai jos vezi diferența'} la consumul tău de ${A.consum} kWh.</p>${A.total ? `<p class="mut sm">Fără schimbări la prețul energiei, certificate verzi și acciză, unde valorile noi nu sunt sigure.${r.sold > 0 ? ' Sumele vechi nu sunt incluse.' : ''}${A.veche && A.nouLei ? ' Între data facturii și decembrie 2026 s-au mai schimbat prețuri, iar TVA este acum 21%. De aceea, diferența față de factura ta este alta.' : ''}</p>` : ''}</div>${A.total ? `<div class="cut"><p>${A.veche ? 'Față de decembrie 2026' : 'În total, pe factură'}</p><p class="tot">${esc(A.total)}</p><p class="mut">cu TVA</p>${A.nouLei ? `<p class="ar">${A.scazut ? 'Consumul din perioada aceasta ar fi costat' : 'Factura aceasta ar fi fost'} <b>${esc(A.nouLei)}</b>, în loc de <span>${esc(A.acumLei)}.</span></p>` : ''}</div>` : ''}</div>`
@@ -201,11 +203,11 @@ function arata() {
   // verificări
   $('tver').textContent = ver.length ? (ver.length === 1 ? 'Un lucru merită verificat' : `${ver.length} lucruri merită verificate`) : ok.length ? '' : 'Avem prea puține cifre pentru verificări';
   const av = [f.prosumator && 'Factura pare de prosumator. Compensarea energiei livrate are reguli separate, pe care nu le verificăm.', f.locuri > 1 && `Factura conține ${f.locuri} locuri de consum. Rezultatul poate amesteca datele lor.`].filter(Boolean);
-  $('ver').innerHTML = av.map(a => `<div class="ck"><h3>Atenție la acest tip de factură</h3><p>${esc(a)}</p></div>`).join('') + ver.map(c => `<article class="ck"><h3>${esc(c.titlu)}${c.dif > 0.05 ? `<span>circa ${esc(lei(c.dif))}</span>` : ''}</h3><p>${esc(c.text)}</p>${c.normal ? `<p><b>Poate fi normal.</b> ${esc(c.normal)}</p>` : ''}${c.faci ? `<p><b>Ce poți face.</b> ${esc(c.faci)}</p>` : ''}</article>`).join('');
+  $('ver').innerHTML = av.map(a => `<div class="ck"><h3>Atenție la acest tip de factură</h3><p>${esc(a)}</p></div>`).join('') + ver.map(c => `<article class="ck"><h3>${esc(c.titlu)}${c.dif > 0.05 ? `<span>circa ${esc(lei(c.dif))}</span>` : ''}</h3><p>${lege(c.text)}</p>${c.normal ? `<p><b>Poate fi normal.</b> ${lege(c.normal)}</p>` : ''}${c.faci ? `<p><b>Ce poți face.</b> ${lege(c.faci)}</p>` : ''}</article>`).join('');
   $('rau').hidden = !ver.length && !av.length && ok.length > 0;
   if (!ver.length && av.length) $('tver').textContent = 'De știut';
   $('okb').hidden = !ok.length; $('nub').hidden = !nu.length;
-  const li = c => `<li><b>${esc(c.titlu)}</b>${esc(c.text)}</li>`; $('ok').innerHTML = ok.map(li).join(''); $('nu').innerHTML = nu.map(li).join('');
+  const li = c => `<li><b>${esc(c.titlu)}</b>${lege(c.text)}</li>`; $('ok').innerHTML = ok.map(li).join(''); $('nu').innerHTML = nu.map(li).join('');
   // tabel
   $('pasi').hidden = !r.R.length;
   $('notacalc').textContent = f.doarRegularizare ? 'Am adunat toate rândurile cu plus și cu minus, apoi TVA.' : r.estimat ? 'Nu avem rândurile facturii, așa că le-am calculat din consum și din tarifele cunoscute de noi. Factura ta poate avea și alte costuri.' : eBloc(f) ? 'Înmulțim cantitatea cu prețul la fiecare rând, apoi adunăm.' : eApa(f) || eGaz(f) ? 'Înmulțim cantitatea cu prețul, adunăm, apoi adăugăm TVA la fiecare rând.' : 'Înmulțim consumul cu fiecare preț, adunăm, apoi adăugăm TVA.';
@@ -217,7 +219,7 @@ function arata() {
     return [ce, a.interval && (a.interval[0] !== f.deLa || a.interval[1] !== f.panaLa) && `Perioada: ${per(a)}.`].filter(Boolean).join(' ');
   };
   $('tb').innerHTML = r.R.map(a => { const q = a.q == null ? '' : nr(a.q, 3) + uni(a), p = a.p == null ? '' : a.p.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
-    return `<tr><td><b>${esc((a.tip === 'serviciu' || eBloc(f)) && a.nume ? a.nume : explica(a)[0])}</b><small>${esc(descrie(a))}</small></td><td>${q}</td><td>${p}</td><td>${nr2(a.v)}</td>${q ? `<td class="calc">${q} × ${p} lei</td>` : ''}</tr>`; }).join('');
+    return `<tr><td><b>${esc((a.tip === 'serviciu' || eBloc(f)) && a.nume ? a.nume : explica(a)[0])}</b><small>${lege(descrie(a))}</small></td><td>${q}</td><td>${p}</td><td>${nr2(a.v)}</td>${q ? `<td class="calc">${q} × ${p} lei</td>` : ''}</tr>`; }).join('');
   const rd = (a, b, c) => `<tr><td>${a}<small>${esc(c)}</small></td><td></td><td></td><td>${nr2(b)}</td></tr>`, rot0 = Math.round(((r.totalPlata ?? 0) - r.total) * 100) / 100;
   $('tf').innerHTML = r.R.length ? rd(eBloc(f) ? 'Total rânduri' : 'Total fără TVA', r.total, 'Toate rândurile de mai sus, adunate.')
     + (r.tva != null ? rd(r.cota == null ? 'TVA' : `TVA ${nr(r.cota * 100)}%`, r.tva, r.scutit ? 'Taxa către stat. La taxa municipală și la penalități nu se aplică.' : `Taxa către stat, aplicată la toate costurile de mai sus${f.fel === 'apa' ? '' : ', inclusiv la celelalte taxe'}.`) : '')
