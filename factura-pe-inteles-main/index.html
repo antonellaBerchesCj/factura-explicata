@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8">
+<title>Factura pe înțelesul tău</title>
+<meta name="claude:search" content="Aplicație web gratuită care explică o factură românească de energie electrică. Încarci factura PDF, apeși un buton și vezi pentru ce plătești, calculul refăcut și lucrurile care merită verificate. PDF-ul este citit în browser, fără AI. Cititor și verificator de facturi de curent, pe fond albastru deschis cu accente roz.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#06222e);--ice:light-dark(#dff1f7,#0b3140);--ink:light-dark(#06222e,#eaf6fa);--mut:light-dark(#3f5a66,#a9c4cf);--pk:light-dark(#c9145c,#ff7fb0);--btn:light-dark(#06222e,#dff1f7);--btx:light-dark(#fff,#06222e);--ln:light-dark(#b4d3de,#2a5364);--a:light-dark(#0a6c8e,#58c3e6);--b:light-dark(#5bb8d6,#2b8fb3);--c:light-dark(#06222e,#dff1f7);--d:light-dark(#a08a96,#8d7f88);--e:light-dark(#c9145c,#ff7fb0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,50px);line-height:1.06;letter-spacing:-.02em;text-wrap:balance}h2{font-size:clamp(24px,3.2vw,32px);line-height:1.15;letter-spacing:-.01em;margin-bottom:18px}h3{font-size:18px;line-height:1.3}
+.band{padding:clamp(28px,4.5vw,60px) max(5vw,16px)}.in{max-width:1120px;margin:auto}.ice{background:var(--ice)}.mut{color:var(--mut)}.sm{font-size:15px}
+button,.btn{font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;min-height:48px;padding:12px 22px;border-radius:10px;border:2px solid var(--btn);background:var(--btn);color:var(--btx);cursor:pointer}
+button.alt{background:none;color:var(--ink)}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--pk);outline-offset:2px}
+input,select,textarea{font-family:inherit;font-size:17px;line-height:1.4;width:100%;min-height:46px;padding:9px 12px;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink)}
+label{display:block;font-size:15px;font-weight:600}label input,label select{margin-top:5px;font-weight:400}a{color:inherit;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.sus{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(24px,4vw,56px);align-items:center}
+.sus p{margin-top:16px;max-width:46ch}.foaie{background:var(--bg);border-radius:14px;padding:clamp(18px,2.6vw,30px);box-shadow:0 14px 34px #06222e22;display:grid;gap:16px}
+.zona{border:2px dashed var(--ln);border-radius:12px;padding:30px 18px;text-align:center;font-weight:400;cursor:pointer;display:block}.zona.peste,.zona:hover{border-color:var(--pk)}.zona b{display:block;font-size:20px;overflow-wrap:anywhere}
+.zona:focus-within{outline:3px solid var(--pk);outline-offset:2px}#fisier{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#genereaza{width:100%;font-size:19px;min-height:56px}.leg{background:none;border:0;padding:6px 0;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-weight:500;font-size:16px}
+.rl{display:flex;flex-wrap:wrap;gap:4px 22px}#mesaj{background:var(--ice);border-radius:10px;padding:14px 16px}
+@media(max-width:800px){.sus{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band ice"><div class="in sus">
+<div><h1>Înțelege factura de curent</h1>
+<p>Încarci factura PDF și apeși un buton. Îți arătăm pentru ce plătești, refacem calculul și îți spunem ce merită verificat.</p>
+<p><strong>Factura nu pleacă de pe dispozitivul tău.</strong> O citim direct în browser. Nu o trimitem și nu o păstrăm nicăieri.</p>
+<p class="mut sm">Gratuit, fără cont și fără reclame. Pentru facturi casnice de energie electrică.</p></div>
+<form class="foaie" id="form">
+<label class="zona" id="zona"><input type="file" id="fisier" accept="application/pdf,.pdf"><b id="nume">Alege factura PDF</b><span class="mut" id="sub">sau trage fișierul aici</span></label>
+<button id="genereaza" disabled>Generează explicația</button>
+<div id="mesaj" role="status" hidden></div>
+<div class="rl"><button type="button" class="leg" id="exemplu">Vezi un exemplu</button><button type="button" class="leg" id="manual">Nu am PDF, scriu cifrele</button></div>
+</form></div></header>
+
+<section class="band" id="intro"><style>.trei{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 40px}.trei div{border-top:5px solid var(--a);padding-top:12px}.trei p{margin-top:6px}</style><div class="in"><h2>Ce afli din factură</h2><div class="trei">
+<div><h3>Pe ce se duc banii</h3><p>Cât costă energia, cât rețeaua și cât taxele, fiecare explicată pe scurt.</p></div>
+<div style="border-color:var(--b)"><h3>Ce se potrivește și ce nu</h3><p>Refacem adunarea și TVA, apoi comparăm contorul, tarifele și prețul din contract.</p></div>
+<div style="border-color:var(--e)"><h3>Ce poți întreba furnizorul</h3><p>Primești un mesaj gata scris, cu întrebările potrivite pentru factura ta.</p></div></div>
+<p class="mut" style="margin-top:30px;max-width:72ch"><strong>Unde găsești PDF-ul?</strong> În e-mailul primit de la furnizor sau în contul tău de client, la facturi. O poză sau o factură scanată nu poate fi citită, dar poți scrie cifrele manual.</p></div></section>
+
+<main id="rez" tabindex="-1" hidden style="outline:0">
+<style>
+.mari{font-size:clamp(40px,7vw,68px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cap{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px;align-items:end}.cap p{margin-top:12px;max-width:52ch}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin:0}dt{font-size:15px;color:var(--mut)}dd{margin:0;font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
+.bara{display:flex;height:56px;border-radius:10px;overflow:hidden;gap:2px;margin-top:34px}.bara i{display:block}.leg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 20px;margin-top:16px}.leg2 div{border-top:5px solid;padding-top:8px}.leg2 b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.cap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="in"><p class="mut" id="ctx"></p><div class="cap"><div><p class="mut" style="margin:14px 0 6px">De plată</p><div class="mari" id="total"></div><p id="fraza"></p></div><dl id="cifre"></dl></div>
+<div id="impartire"><div class="bara" id="bara" aria-hidden="true"></div><div class="leg2" id="legenda"></div></div></div></section>
+
+<style>
+.vf{display:grid;gap:14px}.ck{background:var(--bg);border-radius:12px;padding:18px 20px}.ck h3{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between}.ck h3 span{color:var(--pk);font-variant-numeric:tabular-nums}.ck p{margin-top:8px;max-width:75ch}
+.doi{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:32px}.doi ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:12px}.doi li{border-top:1px solid var(--ln);padding-top:10px}.doi li b{display:block}
+@media(max-width:760px){.doi{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band ice"><div class="in"><h2 id="tver"></h2><div class="vf" id="ver"></div><div class="doi"><div id="okb"><h3>Se potrivește</h3><ul id="ok"></ul></div><div id="nub"><h3>Nu am putut verifica</h3><ul id="nu"></ul></div></div></div></section>
+
+<style>.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 22px;align-items:end}.nota{margin-top:14px}</style>
+<section class="band"><div class="in"><h2>Verifică mai mult</h2><p class="mut" style="margin:-8px 0 18px">Completează ce știi. Rezultatul de mai sus se schimbă imediat.</p>
+<div class="gr"><label>Prețul din contract (lei/kWh)<input id="pretContract" inputmode="decimal" placeholder="de exemplu 0,60"></label>
+<label>Ce fel de preț este?<select id="felPret"><option value="energie">Doar energia, fără TVA</option><option value="final">Preț final, cu TVA</option></select></label>
+<label>Consumul din aceeași lună, anul trecut (kWh)<input id="anTrecut" inputmode="decimal"></label>
+<label>Cât arată contorul acum?<input id="contor" inputmode="decimal"></label></div>
+<h3 style="margin-top:34px">De ce plătesc altă sumă decât data trecută?</h3><p class="mut nota" style="margin-top:6px">Alege o factură mai veche, tot PDF. O citim la fel, doar pe dispozitivul tău.</p>
+<div style="margin-top:12px"><button type="button" class="alt" id="alege2">Compară cu o factură mai veche</button><input type="file" id="fisier2" accept="application/pdf,.pdf" hidden></div><div id="comp" role="status" class="nota"></div></div></section>
+
+<style>table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:12px 10px;border-bottom:1px solid var(--ln);vertical-align:top}th{font-size:15px}th:first-child,td:first-child{text-align:left;padding-left:0}td small{display:block;color:var(--mut);font-size:15px;max-width:52ch;margin-top:2px}tfoot td{font-weight:700}tfoot tr:last-child td{font-size:20px;border:0}
+@media(max-width:640px){thead{display:none}tbody tr,tfoot tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px 0;border-bottom:1px solid var(--ln)}td{border:0;padding:0}td:nth-child(2),td:nth-child(3){display:none}td.calc{display:block!important;grid-column:1/-1;text-align:left;color:var(--mut);font-size:15px;margin-top:4px}}@media(min-width:641px){td.calc{display:none}}</style>
+<section class="band ice" id="pasi"><div class="in"><h2>Calculul, rând cu rând</h2><p id="notacalc" class="mut" style="margin:-8px 0 14px"></p><table><thead><tr><th>Pentru ce plătești</th><th>Cantitate</th><th>Preț</th><th>Lei, fără TVA</th></tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div></section>
+
+<section class="band" id="datesec"><div class="in"><h2 id="tdate">Cifrele citite din factură</h2><p class="mut" id="ndate" style="margin:-8px 0 18px">Compară-le cu factura. Dacă una nu se potrivește, corecteaz-o și refacem calculul.</p>
+<div class="gr" id="campuri"></div></div></section>
+
+<section class="band ice" id="msgsec"><div class="in"><h2>Mesaj pentru furnizor</h2><p class="mut" style="margin:-8px 0 14px">L-am scris din lucrurile de verificat. Completează-ți numele și codul de client, apoi trimite-l din e-mailul tău.</p>
+<textarea id="msg" rows="13" aria-label="Mesaj pentru furnizor"></textarea><div class="rl" style="margin-top:14px"><button type="button" id="cmsg">Copiază mesajul</button></div></div></section>
+
+<section class="band"><div class="in"><h2>Ce nu poate ști aplicația</h2><div class="doi" style="margin:0"><div><p>Verificăm cifrele de pe factură. Nu știm dacă un contor măsoară corect, dacă o plată a fost înregistrată sau dacă factura vine cu adevărat de la furnizor. O diferență nu înseamnă automat o greșeală.</p>
+<p class="nota sm mut" id="acttar"></p></div>
+<div><p><strong>Preț, taxe sau calcul neclar:</strong> scrie întâi furnizorului.</p><p class="nota"><strong>Contor sau pană de curent:</strong> sună distribuitorul.</p><p class="nota"><strong>Răspunsul nu te mulțumește:</strong> depune o petiție la <a href="https://spv.anre.ro/depune-petitie" target="_blank" rel="noopener noreferrer">ANRE (spv.anre.ro)</a>.</p><p class="nota"><strong>Ai fost indus în eroare la semnare:</strong> sesizează ANPC (anpc.ro).</p></div></div>
+<div class="rl" style="margin-top:30px;gap:12px"><button type="button" id="crez">Copiază rezumatul</button><button type="button" class="alt" id="sterge">Șterge tot și încearcă altă factură</button></div></div></section>
+</main>
+
+<noscript><p class="band">Aplicația citește factura în browser și are nevoie de JavaScript.</p></noscript>
+<script type="module" src="./aplicatie.js"></script>
+</body></html>
