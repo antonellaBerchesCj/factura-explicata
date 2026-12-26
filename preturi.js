@@ -43,6 +43,7 @@ const CE = {
     meteorica: ['Apă de ploaie', 'Ploaia de pe acoperiș și curte ajunge tot în canalizare. Cantitatea nu se măsoară, ci se calculează din suprafață și din cât a plouat.', 'operatorul de canalizare'],
     serviciu: ['Serviciu fix', 'O sumă fixă, pe care o plătești indiferent câtă apă consumi. Poate acoperi rețeaua, contorul și administrarea. Întreabă ce include, dacă în contract nu scrie clar.', 'firma care îți trimite factura'],
     penalitate: ['Penalități', 'Costul pentru facturi plătite după scadență.', 'operatorul de apă'],
+    taxa: ['Taxă municipală', 'O taxă stabilită de primărie pentru apa uzată (TMAU). Operatorul doar o strânge, iar TVA nu se aplică la ea.', 'primăria'],
   },
 };
 // [ce include, ce nu include]; la energie și gaze, a doua listă se completează după rândurile de pe factură
@@ -120,12 +121,13 @@ export function preturi(f, r) {
     } else {
       const d = dic[tip] || COMUNE.altceva; [o.nume, o.ce, o.cine] = d;
       if (tip === 'serviciu' && fel === 'gaz') { o.nume = xs[0].nume; o.ce = 'Nu este gaz. Este un serviciu separat, cu preț fix, de exemplu pentru asistență sau verificări. Vezi în contract ce include și dacă îl mai vrei.'; }
+      if (tip === 'limitare' && fel === 'gaz' && f.panaLa < '2026-04-01') [o.nume, o.ce] = GAZ_VECHI;
       if (tip === 'energie' && /oug/i.test(xs[0].nume || '')) o.ce = OUG;
       if (/refactur/i.test(xs[0].nume || '')) o.ce += ' „Refacturare” înseamnă, de obicei, că firma cumpără apa de la alt operator și îți trece mai departe costul.';
       if (peUm) {
         const qs = xs.reduce((s, x) => s + x.q, 0), qb = q > 0 && fel !== 'apa' ? q : qs, p = xs.length === 1 && tip !== 'limitare' ? xs[0].p : xs.reduce((s, x) => s + x.q * x.p, 0) / qb;
         o.p = p; o.pret = `${n(p, tip === 'cfd' ? 6 : 5)} lei/${um}`; o.mc = mcub(p);
-        o.calcul = xs.length === 1 ? `${n0(xs[0].q)} ${um} × ${n(xs[0].p, tip === 'cfd' ? 6 : 5)} lei = ${n(v, 2)} lei` : `${n0(Math.abs(qb))} ${um} × ${n(p, tip === 'cfd' ? 6 : 5)} lei în medie (${xs.length} rânduri pe factură)`;
+        o.calcul = xs.length === 1 ? `${fel === 'apa' ? xs[0].q.toLocaleString('ro-RO', { maximumFractionDigits: 3 }) : n0(xs[0].q)} ${um} × ${n(xs[0].p, tip === 'cfd' ? 6 : 5)} lei = ${n(v, 2)} lei` : `${n0(Math.abs(qb))} ${um} × ${n(p, tip === 'cfd' ? 6 : 5)} lei în medie (${xs.length} rânduri pe factură)`;
       } else if (tip === 'estimat') o.calcul = `sume deja facturate pentru ${n0(xs[0].kwh)} kWh${xs[0].interval ? `, din ${zi(xs[0].interval[0])} – ${zi(xs[0].interval[1])}` : ''}`;
       else if (xs[0].q > 1 && xs[0].p) o.calcul = `${n0(xs[0].q)} × ${n(xs[0].p)} lei`;
     }
@@ -146,6 +148,7 @@ export function preturi(f, r) {
       else if (tip === 'energie' || tip === 'gaz') o.nou = 'depinde de contract. Dacă prețul e fix, rămâne până la data scrisă acolo.';
       else if (['abonament', 'serviciu'].includes(tip)) o.nou = 'depinde de contract.';
       else if (tip === 'acciza') o.nou = 'nu avem încă valoarea nouă. Diferența ar trebui să fie mică.';
+      else if (tip === 'limitare' && f.panaLa < '2026-04-01') o.nou = 'regula de atunci s-a încheiat la 31 martie 2026. Acum se aplică alta, până la 31 martie 2027.';
       else if (tip === 'limitare') o.nou = 'rămâne, până la 31 martie 2027. După aceea, prețul poate crește.';
       else if (fel === 'gaz' && ['distributie', 'transport', 'inmagazinare'].includes(tip)) o.nou = 'nicio schimbare anunțată.';
       else if (fel === 'apa' && ['apa', 'canalizare', 'meteorica'].includes(tip)) o.nou = 'depinde de localitate. Întreabă operatorul.';
@@ -159,12 +162,12 @@ export function preturi(f, r) {
     poz.push(o);
   }
   if (r.tva) poz.push({ nuInclude: r.sold > 0 ? 'sumele vechi, la care TVA a fost deja calculată' : '', tip: 'tva', nume: 'TVA', suma: `${n(r.tva, 2)} lei`, v: r.tva, proc: proc(r.tva), pret: '', cine: 'bugetul de stat', factura: '',
-    ce: `Taxa aplicată la toate costurile de pe factură, inclusiv la celelalte taxe.${r.cota == null ? ' Pe factura ta sunt mai multe cote, de aceea nu scriem un singur procent.' : ''}`, calcul: r.cota ? `${n0(r.cota * 100)}% din ${n(r.total, 2)} lei` : '',
+    ce: `Taxa aplicată ${r.scutit ? 'la costurile de pe factură. La taxa municipală și la penalități nu se aplică' : fel === 'apa' ? 'la toate costurile de pe factură' : 'la toate costurile de pe factură, inclusiv la celelalte taxe'}.${r.cota == null ? ' Pe factura ta sunt mai multe cote, de aceea nu scriem un singur procent.' : ''}`, calcul: r.cota ? `${n0(r.cota * 100)}% din ${n(r.total - (r.scutit || 0), 2)} lei` : '',
     nou: viitor && fel === 'curent' ? `s-a propus reducerea la 11% până în martie. La ${VERIFICAT} nu era adoptată.` : '' });
 
   const ia = t => poz.filter(t).sort((a, b) => b.v - a.v), tot = r.pF;
   const grup = [
-    ['Din contractul tău', 'Prețuri stabilite în contractul semnat cu furnizorul tău, nu de stat. Pentru alt preț, vorbești direct cu furnizorul. Site-ul acesta doar explică factura: nu vinde oferte și nu schimbă contracte.', ia(o => CONTRACT.includes(o.tip)), 'ctr'],
+    ['Din contractul tău', 'Prețuri stabilite în contractul semnat cu furnizorul tău. Pentru alt preț, negociază cu furnizorul. Site-ul acesta doar explică factura: nu vinde oferte și nu schimbă contracte.', ia(o => CONTRACT.includes(o.tip)), 'ctr'],
     [fel === 'apa' ? 'Aprobate local' : 'Fixate de stat', fel === 'apa' ? 'Prețuri aprobate pentru localitatea ta. Nu le negociezi tu.' : 'Le plătește toată lumea, după consum. Nu le negociezi tu, dar scad dacă folosești mai puțin.', ia(o => !CONTRACT.includes(o.tip) && !ALTELE.includes(o.tip) && o.tip !== 'tva'), ''],
     ['Corecții și alte sume', 'Nu apar pe fiecare factură.', ia(o => ALTELE.includes(o.tip)), ''],
     ['Taxa de la final', 'Se adaugă peste toate costurile de mai sus.', ia(o => o.tip === 'tva'), ''],
@@ -197,12 +200,14 @@ export function preturi(f, r) {
     nota: `Sumele de la fiecare cost sunt fără TVA. TVA apare separat, la final.${viitor && fel === 'gaz' ? ` La gaze nu era anunțată o scumpire generală de la 1 ianuarie, la ${VERIFICAT}.` : ''}` };
 }
 
+const GAZ_VECHI = ['Plafonare prin lege', 'Statul a limitat prețul gazelor pentru casnici. Aici se scade diferența dintre prețul din contract și prețul plafonat, deci suma este în favoarea ta.'];
 const OUG = 'Curentul pe care l-ai folosit în casă. Prețul de pe rândul acesta a fost plafonat prin lege (OUG 27/2022), deci poate fi mai mic decât cel din contract. Plafonarea s-a încheiat la 30 iunie 2025.';
 
 // Explicația pentru un rând din tabelul de calcul.
 export function detaliu(f, a) {
   if (a.tip === 'regularizare') return 'O corecție pentru o perioadă trecută: diferența dintre prețul provizoriu plătit atunci și prețul final.';
   const fel = f.fel || 'curent', d = (CE[fel][a.tip] || COMUNE.altceva)[1];
+  if (a.tip === 'limitare' && fel === 'gaz' && f.panaLa < '2026-04-01') return GAZ_VECHI[1];
   if (a.tip === 'energie' && /oug/i.test(a.nume || '')) return OUG;
   if (a.tip === 'penalitati' && a.cota === 0) return CE[fel].penalitati[1] + ' La ele nu se aplică TVA.';
   if (a.tip === 'serviciu' && fel === 'gaz') return 'Nu este gaz. Este un serviciu separat, cu preț fix, de exemplu pentru asistență sau verificări.';

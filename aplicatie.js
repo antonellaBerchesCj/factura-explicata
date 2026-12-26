@@ -4,7 +4,7 @@ import { citesteApa, analizeazaApa, EXPLICATII_APA, GRUPE_APA } from './apa.js';
 import { citesteGaz, analizeazaGaz, EXPLICATII_GAZ } from './gaz.js';
 import { citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
 import { preturi, detaliu } from './preturi.js';
-import { ZONE, ACTUALIZAT } from './tarife.js';
+import { ACTUALIZAT } from './tarife.js';
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -79,21 +79,49 @@ $('sterge').onclick = () => { rand++; f = r = fisier = null; extra = {}; $('form
 
 // ---------- câmpuri ----------
 const numar = (s, intreg) => { s = s.trim(); if (!s) return undefined; const v = variante(s.replace(/[^\d.,\-−]/g, '')); if (!v.length || !isFinite(v[0].n) || !/\d/.test(s)) return undefined; return (intreg ? v[0] : v.at(-1)).n; };
-const CAMPURI = [['consum', 'Consum (kWh)', 'i'], ['deLa', 'Perioada, de la', 'd'], ['panaLa', 'Perioada, până la', 'd'], ['totalLuna', 'Totalul lunii, cu TVA (lei)', 'b'], ['sold', 'Sold anterior (lei)', 'b'], ['totalPlata', 'Total de plată (lei)', 'b'], ['indexVechi', 'Indexul vechi', 'i'], ['indexNou', 'Indexul nou', 'i']];
+const CAMPURI = [['consum', 'Consum (kWh)', 'i'], ['pretEnergie', 'Prețul energiei, fără TVA (lei/kWh)', 'b'], ['deLa', 'Perioada, de la', 'd'], ['panaLa', 'Perioada, până la', 'd'], ['judet', 'Județul locuinței', 'j'],
+  ['totalLuna', 'Totalul lunii, cu TVA (lei)', 'b'], ['sold', 'Sold anterior (lei)', 'b'], ['totalPlata', 'Total de plată (lei)', 'b'], ['indexVechi', 'Indexul vechi', 'i'], ['indexNou', 'Indexul nou', 'i']], OBLIG = 5;
+// Rețeaua de distribuție se află din județ.
+const JUDETE = {
+  delgaz: 'Bacău, Botoșani, Iași, Neamț, Suceava, Vaslui',
+  deer: 'Alba, Bihor, Bistrița-Năsăud, Brașov, Brăila, Buzău, Cluj, Covasna, Dâmbovița, Galați, Harghita, Maramureș, Mureș, Prahova, Satu Mare, Sălaj, Sibiu, Vrancea',
+  oltenia: 'Argeș, Dolj, Gorj, Mehedinți, Olt, Teleorman, Vâlcea',
+  rer: 'Arad, București, Caraș-Severin, Călărași, Constanța, Giurgiu, Hunedoara, Ialomița, Ilfov, Timiș, Tulcea',
+};
 // Doar pentru „Nu am PDF, scriu cifrele”.
 function campuri() {
-  $('campuri').innerHTML = '<label>Prețul energiei, fără TVA (lei/kWh)<input id="c_pretEnergie" inputmode="decimal" placeholder="de exemplu 0,60"></label>'
-    + CAMPURI.map(([k, l, t]) => `<label>${l}<input id="c_${k}" ${t === 'd' ? 'type="date"' : 'inputmode="decimal"'}></label>`).join('')
-    + `<label>Zona de rețea<select id="c_zona"><option value="">Nu știu</option>${Object.entries(ZONE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`;
+  const jud = Object.entries(JUDETE).flatMap(([z, l]) => l.split(', ').map(j => [j, z])).sort((x, y) => x[0].localeCompare(y[0], 'ro'));
+  $('campuri').innerHTML = CAMPURI.map(([k, l, t], i) => `<label>${l}${i < OBLIG ? '' : ' <span class="mut" style="font-weight:400">opțional</span>'}${t === 'j'
+    ? `<select id="c_${k}"><option value="">Alege județul</option>${jud.map(([j, z]) => `<option value="${z}">${j}</option>`).join('')}</select>`
+    : `<input id="c_${k}" ${t === 'd' ? 'type="date"' : `inputmode="decimal" autocomplete="off"${k === 'pretEnergie' ? ' placeholder="de exemplu 0,60"' : k === 'consum' ? ' placeholder="de exemplu 150"' : ''}`}>`}</label>`).join('');
+  spuneMan('');
 }
-$('campuri').addEventListener('change', e => {
-  const k = e.target.id.slice(2), t = (CAMPURI.find(c => c[0] === k) || [])[2];
-  if (k === 'zona') f.zona = e.target.value || undefined;
-  else if (k === 'pretEnergie') extra.pretEnergie = numar(e.target.value);
-  else if (t === 'd') f[k] = e.target.value || undefined;
-  else f[k] = numar(e.target.value, t === 'i');
+const spuneMan = (t, camp) => {
+  $('mesajman').textContent = t; $('mesajman').hidden = !t;
+  document.querySelectorAll('#campuri [aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
+  if (camp) { document.querySelectorAll('#rez > section').forEach(x => { x.hidden = x.id !== 'datesec'; }); $('c_' + camp).setAttribute('aria-invalid', 'true'); $('c_' + camp).focus(); }
+};
+$('renunta').onclick = () => $('sterge').click();
+$('fman').onsubmit = e => {
+  e.preventDefault();
+  const n = {};
+  for (const [i, [k, l, t]] of CAMPURI.entries()) {
+    const s = $('c_' + k).value.trim(), v = t === 'd' || t === 'j' ? s : numar(s, t === 'i');
+    if (!s && $('c_' + k).validity.badInput) return spuneMan(`Data nu este completă la „${l}”.`, k);
+    if (!s) { if (i < OBLIG) return spuneMan(t === 'j' ? 'Alege județul. Din el aflăm tariful de distribuție.' : `Completează „${l}”.`, k); continue; }
+    if (v === undefined) return spuneMan(`La „${l}”, scrie doar cifre.`, k);
+    n[k] = v;
+  }
+  if (!(n.consum > 0)) return spuneMan('Consumul trebuie să fie mai mare decât 0.', 'consum');
+  if (!(n.pretEnergie >= 0.05 && n.pretEnergie <= 5)) return spuneMan('Prețul energiei pare greșit. Scrie-l în lei pentru un kWh, de exemplu 0,60.', 'pretEnergie');
+  if (n.panaLa < n.deLa) return spuneMan('Data de sfârșit este înaintea celei de început.', 'panaLa');
+  if (n.deLa < '2025-01-01' || n.panaLa > '2027-12-31') return spuneMan('Avem tarife oficiale doar pentru 2025, 2026 și 2027. Alege o perioadă din acești ani.', n.deLa < '2025-01-01' ? 'deLa' : 'panaLa');
+  spuneMan('');
+  extra = { pretEnergie: n.pretEnergie }; n.zona = n.judet; delete n.judet; delete n.pretEnergie;
+  f = { randuri: [], ...n };
   arata();
-});
+  $('datesec').nextElementSibling.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+};
 
 // ---------- graficul rotund ----------
 // Feliile mari au textul pe ele. La cele mici, textul stă lângă cerc.
@@ -174,7 +202,7 @@ function arata() {
     return `<tr><td><b>${esc((a.tip === 'serviciu' || eBloc(f)) && a.nume ? a.nume : explica(a)[0])}</b><small>${esc(descrie(a))}</small></td><td>${q}</td><td>${p}</td><td>${nr2(a.v)}</td>${q ? `<td class="calc">${q} × ${p} lei</td>` : ''}</tr>`; }).join('');
   const rd = (a, b, c) => `<tr><td>${a}<small>${esc(c)}</small></td><td></td><td></td><td>${nr2(b)}</td></tr>`, rot0 = Math.round(((r.totalPlata ?? 0) - r.total) * 100) / 100;
   $('tf').innerHTML = r.R.length ? rd(eBloc(f) ? 'Total rânduri' : 'Total fără TVA', r.total, 'Toate rândurile de mai sus, adunate.')
-    + (r.tva != null ? rd(r.cota == null ? 'TVA' : `TVA ${nr(r.cota * 100)}%`, r.tva, 'Taxa către stat, aplicată la toate costurile de mai sus, inclusiv la celelalte taxe.') : '')
+    + (r.tva != null ? rd(r.cota == null ? 'TVA' : `TVA ${nr(r.cota * 100)}%`, r.tva, r.scutit ? 'Taxa către stat. La taxa municipală și la penalități nu se aplică.' : `Taxa către stat, aplicată la toate costurile de mai sus${f.fel === 'apa' ? '' : ', inclusiv la celelalte taxe'}.`) : '')
     + (r.totalLuna != null && !eBloc(f) ? rd(eApa(f) || eGaz(f) ? 'Costul facturii' : 'Costul perioadei', r.totalLuna, r.scazut ? 'Consumul tău, minus sumele estimate deja facturate, cu TVA.' : 'Totalul de mai sus plus TVA. Atât costă factura aceasta, fără sume vechi.') : '')
     + (Math.abs(vechi) > 0.05 ? rd(vechi > 0 ? 'Sume vechi sau suplimentare' : 'Sume scăzute', vechi, vechi > 0 ? 'Facturi mai vechi, care figurau neplătite când a fost emisă factura, sau alte sume adăugate.' : 'Bani plătiți în plus sau reduceri, care se scad acum.') : '')
     + (r.totalPlata != null ? rd('Total de plată', r.totalPlata, eBloc(f) && Math.abs(rot0) > 0.005 && Math.abs(rot0) < 0.51 ? `Suma pe care trebuie să o plătești. Pare rotunjită la leu, cu ${lei(Math.abs(rot0))} ${rot0 > 0 ? 'în plus' : 'în minus'}.` : 'Suma pe care trebuie să o plătești.') : '') : '';

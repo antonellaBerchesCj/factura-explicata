@@ -77,7 +77,7 @@ export function variante(tok) {
   } else r = [s];
   return r.map(x => ({ n: (neg ? -1 : 1) * +x, z: (x.split('.')[1] || '').length, tok: s })).filter(x => isFinite(x.n));
 }
-const curat = s => s.replace(RE_DATA, ' ').replace(/[(\[][^()\[\]]*=[^()\[\]]*[)\]]/g, ' ').replace(/\d+([.,]\d+)?\s*%/g, ' ').replace(/\d+[.,]\d+\s*kV\b/gi, ' ');
+const curat = s => s.replace(/(?<![\d.,] ?)(\d{1,3}) (\d{3})(?= ?kWh)/gi, '$1$2').replace(RE_DATA, ' ').replace(/[(\[][^()\[\]]*=[^()\[\]]*[)\]]/g, ' ').replace(/\d+([.,]\d+)?\s*%/g, ' ').replace(/\d+[.,]\d+\s*kV\b/gi, ' ');
 const RE_NUM = /(?<![\p{L}\d.,\/])(?:[-−]\s?)?\d[\d.,]*(?<=\d)-?(?![\p{L}\d\/])/gu;
 export const numere = s => (curat(s).match(RE_NUM) || []).map(variante);
 const RE_BANI = /(?<![\p{L}\d.,\/])[-−]?\s?\d[\d.,]*[.,]\d{2}-?(?![\d%\/])/gu;
@@ -88,7 +88,7 @@ const TIPURI = [
   ['penalitati', /penalit|dobanda|dobanzi|majorarideintarz/],
   ['reactiva', /reactiv/],
   ['cogenerare', /cogenerare/],
-  ['limitare', /^\d{0,2}(aplicareoug|plafonare|reducereoug|compensareoug)/],
+  ['limitare', /^\d{0,2}(storno)?(aplicareoug|plafonare|reducereoug|compensareoug)/],
   ['cfd', /cfd|contracte?(lor)?(pentru|prin)?diferent/],
   ['certificate', /certificat\w{0,6}verz/],
   ['acciza', /acciz/],
@@ -100,10 +100,10 @@ const TIPURI = [
   ['prosumator', /energielivrata|energieprodusa|compensarecantitativa/],
   ['reducere', /tichet|reducere|discount|bonus/],
   ['regularizare', /regulariz/],
-  ['energie', /energie(electrica)?activa|pret(ul)?(de)?energie|componentade(furnizare|achizitie)|energieelectrica|energieconsumata/],
+  ['energie', /energie(electrica)?activa|energieestimataanterior|pret(ul)?(de)?energie|componentade(furnizare|achizitie)|energieelectrica|energieconsumata/],
 ];
 const tipDin = k => (TIPURI.find(([, r]) => r.test(k)) || [])[0];
-const eSubtotal = r => /^\d{0,2}(sub)?total/.test(r.k) || /subtotal|facturata?anterior|temeilegal|pretfinalfacturat/.test(r.k)
+const eSubtotal = r => /^\d{0,2}(sub)?total/.test(r.k) || /subtotal|temeilegal|pretfinalfacturat/.test(r.k) || (/facturate?a?anterior/.test(r.k) && !bani(r.t).length)
   || /\d\s*=\s*\d+\s*\+/.test(r.t) || /activa\w{0,14}total(?!consumat)/.test(r.k) || /inclusivcompensare/.test(r.k);
 const SIMPLE = ['penalitati', 'reducere', 'regularizare', 'abonament', 'reactiva'];
 
@@ -118,13 +118,14 @@ function triplet(nums, tip, consum, mwh, vazute) {
       if (!q.n || !p.n || v.z > 2 || v.z < 1 || (q.n === 1 && tip !== 'abonament')) continue;
       for (const [sc, cq] of mwh ? [[1000, 1], [1000, 1000], [1, 1]] : [[1, 1]]) {
         const qk = q.n * cq, pk = p.n / sc, lim = tip === 'abonament' ? 100 : 5;
-        if (Math.abs(pk) > lim || (tip !== 'abonament' && p.z < 2)) continue;
-        const er = Math.abs(qk * pk - v.n), tol = Math.max(p.z >= 4 ? 0.0151 : 0.0101, Math.abs(qk) * 0.5 * 10 ** -p.z / sc + 0.0051);
+        const scurt = tip === 'energie' && p.z === 1 && v.z === 2; // „0,3 lei/kWh”
+        if (Math.abs(pk) > lim || (tip !== 'abonament' && p.z < 2 && !scurt)) continue;
+        const er = Math.abs(qk * pk - v.n), tol = Math.max(p.z >= 4 ? (Math.abs(qk) > 500 ? 0.0201 : 0.0151) : 0.0101, scurt ? 0 : Math.abs(qk) * 0.5 * 10 ** -p.z / sc + 0.0051);
         if (er > tol) continue;
         const pl = PLAUZIBIL[tip];
-        let s = (consum && Math.abs(Math.abs(qk) - consum) < 0.5 ? 6 : 0) + (pl && Math.abs(pk) >= pl[0] && Math.abs(pk) <= pl[1] ? 5 : 0) + (vazute?.has(rot(qk, 3)) ? 3 : 0) + (i < j ? 2 : 0) + (j < l ? 2 : 0) + (p.z >= 4 ? 3 : 0) + (v.z === 2 ? 2 : 0) + (q.z === 0 ? 1 : 0) - er * 5;
+        let s = (consum && Math.abs(Math.abs(qk) - consum) < 0.5 ? 6 : 0) + (pl && Math.abs(pk) >= pl[0] && Math.abs(pk) <= pl[1] ? 5 : 0) + (vazute?.has(rot(qk, 3)) ? 3 : 0) + (i < j ? 2 : 0) + (j < l ? 2 : 0) + (p.z >= 4 ? 3 : 0) + (v.z === 2 ? 2 : 0) + (q.z === 0 ? 1 : 0) + (tip === 'abonament' && Number.isInteger(q.n) && !Number.isInteger(p.n) ? 4 : 0) - er * 5;
         if (nums.some((T, m) => m !== i && m !== j && m !== l && T.some(t => Math.abs(t.n - v.n * 0.21) < 0.012 || Math.abs(t.n - v.n * 0.19) < 0.012))) s += 1;
-        if (!best || s > best.s) best = { s, q: rot(qk, 3), p: +pk.toPrecision(10), v: v.n };
+        if (!best || s > best.s) best = { s, q: rot(qk, 3), p: p.z === 2 && sc === 1 && er > 0.0101 ? rot(v.n / qk, 6) : +pk.toPrecision(10), v: v.n }; // prețul scris cu doar două zecimale îl refacem din valoare
       }
     }
   })));
@@ -143,7 +144,7 @@ function componente(L, consum, vazute) {
     for (let j = i + 1; j <= i + 2 && L[j]; j++) { const d = L[j].cel.find(e => Math.abs(e.x - c.x) < 3 && /^\d{2}\.\d{2}\.\d{4}$/.test(e.t)); if (d) return interval(`${c.t} - ${d.t}`); }
     return null;
   };
-  const antetMwh = L.some(r => /lei\s*\/\s*mwh/i.test(r.t) && /cantitate|valoare/.test(r.k));
+  const antetMwh = L.some(r => /lei\s*\/\s*mwh/i.test(r.t) && /cantitate|valoare/.test(r.k) && !/acciz/.test(r.k));
   L.forEach((r, i) => {
     if (folosit.has(i)) return;
     const pz = /^\d{0,2}total(dobanzi|penalit|majorari)/.test(r.k) && bani(r.t).at(-1);
@@ -170,6 +171,9 @@ function componente(L, consum, vazute) {
         return;
       }
     }
+    // prețul foarte mic apare rotunjit la 0,00: „284 kWh  0,00  0,72  0,14”
+    { const n = numere(r.t).map(a => a[0]), j = n.findIndex((x, i) => i > 0 && x.n === 0 && x.z === 2), q = n[j - 1], v = n[j + 1], tv = n[j + 2];
+      if (j > 0 && consum && q && v && tv && Math.abs(q.n - consum) < 0.5 && v.n && [0.21, 0.19].some(c => Math.abs(tv.n - v.n * c) < 0.012)) { out.push({ tip, nume: eticheta(r), q: q.n, p: rot(v.n / q.n, 6), v: v.n, interval: per(r, i, r.t), pagina: r.pagina }); folosit.add(i); return; } }
     // rândul arată ca unul de factură, dar înmulțirea nu dă valoarea scrisă
     const n = numere(r.t);
     if (consum && n.length >= 3 && /kwh/i.test(r.t)) {
@@ -217,7 +221,7 @@ const FURNIZORI = [
   ['Restart Energy', /restartenergy/, ''], ['Entrex', /entrex/, ''], ['CEZ Vânzare', /cezvanzare/, ''], ['Enel Energie', /enelenergie/, ''],
   ['Furnizor Exemplu', /furnizorexemplu/, ''],
 ];
-const RETELE = [['delgaz', /delgazgrid/], ['deer', /distributieenergieelectricaromania|sdeetransilvania|sdeemuntenianord/], ['oltenia', /distributieenergieoltenia|distributieoltenia/], ['rer', /reteleelectrice(romania|muntenia|banat|dobrogea)|edistributie(muntenia|banat|dobrogea)/]];
+const RETELE = [['delgaz', /delgazgrid/], ['deer', /distributieenergieelectricaromania|sdeetransilvania|sdeemuntenianord/], ['oltenia', /tarifdistributie[ijm]toltenia|distributieenergieoltenia|distributieoltenia/], ['rer', /reteleelectrice(romania|muntenia|banat|dobrogea)|edistributie(muntenia|banat|dobrogea)/]];
 
 export function citeste(pagini) {
   const L = uneste(randuri(pagini)), tot = L.map(r => r.k).join('|');
@@ -226,7 +230,7 @@ export function citeste(pagini) {
   f.gaz = /gazenaturale/.test(tot) && !/energieactiva|certificat\w{0,6}verz/.test(tot);
   f.eFactura = /factura/.test(tot);
   f.strain = /premierenergymd|datepersonalemd/.test(tot); // factură din Republica Moldova
-  f.locuri = new Set((L.map(r => r.t).join(' ').match(/\bRO\d{3}[A-Z]\d{9}\b/g) || [])).size;
+  f.locuri = new Set((L.map(r => r.t).join(' ').match(/\bRO\d{3}[A-Z]\d{9}\b|\bEMO\d{6,}\b/g) || [])).size;
 
   const fz = FURNIZORI.map(([n, r, w]) => ({ n, w, c: (tot.match(new RegExp(r.source, 'g')) || []).length })).sort((a, b) => b.c - a.c)[0];
   if (fz.c) { f.furnizor = fz.n; f.furnizorSite = fz.w; }
@@ -262,7 +266,7 @@ export function citeste(pagini) {
   const bz = una(/bazadeimpozitare|bazaimpozabila/, bani);
   const tv = una(/^\d{0,2}(valoare|total|din)?tva(\d\d|lei|$|\D)/, bani, /faratva|cutva|bazade/).concat(una(/valoaretva|totaltva/, bani, /faratva|cutva|cantitate|bazade/));
   const tl = una(/valoare(a)?factur(a|ii)curent|totalfacturacurenta|totaldeplatafacturacurenta|totalfacturacutva|facturacurentainvaloarede|^facturacurentacutva/, bani, /loc(ul)?(de)?consum|curentaloc/);
-  const sd = una(/soldladata|sold(ul)?(anterior|restant|precedent|vechi)|facturirestante|facturineachitate|sumerestante/, bani, /nuaveti/);
+  const sd = una(/soldladata|sold(ul)?(anterior|restant|precedent|vechi)|facturirestante|facturineachitate|sumerestante/, bani, /nuaveti|facturicurente|soldtotal/);
   const tp = una(/totaldeplata/, bani, /facturacurenta|curentaloc|codde/);
   f.faraTva = fTva[0] ?? bz[0]; f.bazaTva = bz[0] ?? fTva[0];
   f.tva = tv.find(x => f.bazaTva && [0.21, 0.19].some(c => Math.abs(x - f.bazaTva * c) < 0.06)) ?? tv[0];
@@ -330,6 +334,7 @@ export function citeste(pagini) {
   const inR = R.map(r => r.interval).filter(Boolean);
   let per = una(/perioada(de)?factur|perioadafacturata|perioada(de)?consum|perioadafacturii/, unInt, /comunicare|transmitere|citire/)[0];
   if (!per) { const l = L.find(r => /perioada(de)?factur|perioadafacturata/.test(r.k) && interval(r.t)); if (l) per = interval(l.t); }
+  if (!per) per = L.filter(r => /^perioada\d{14,}/.test(r.k)).map(r => interval(r.t)).filter(Boolean).sort((a, b) => zile(...b) - zile(...a))[0];
   if (!per && inR.length) per = [inR.map(x => x[0]).sort()[0], inR.map(x => x[1]).sort().at(-1)];
   if (per) [f.deLa, f.panaLa] = per;
   f.scadenta = una(/scaden/, unData, /dela(data)?scaden|dupa(data)?scaden/)[0];
@@ -338,6 +343,9 @@ export function citeste(pagini) {
   const nr = L.map(r => fara(r.t).match(/seri[ae]\s*[:.]?\s*([a-z0-9]{1,8}|[a-z]{2,4} [a-z]{2,4})\s*,?\s*(?:nr|numar)\.?\s*[:.]?\s*(\d{4,14})/)).find(Boolean);
   if (nr) f.numar = `${nr[1].toUpperCase()} ${nr[2]}`;
   else { const m = L.map(r => fara(r.t).match(/(?:numar factura|factura nr\.?|serie \/ nr\.?)\s*:?\s*([a-z]{0,5}\/?\s?\d{4,14})/)).find(Boolean); if (m) f.numar = m[1].toUpperCase(); }
+
+  // „Energie activă facturată anterior  -796 kWh”: contorul arată mai mult decât se plătește acum
+  const fa = L.find(r => /energieactiva\w{0,3}facturata?anterior/.test(r.k)), qa = fa && numere(fa.t).map(a => a[0]).find(x => x.n < 0); if (qa) f.facturatAnterior = -qa.n;
 
   // indexurile de pe contor
   const citire = s => /estimat|conventie/.test(s) ? 'estimat' : /autocit|transmis/.test(s) ? 'autocitit' : /citit|citire/.test(s) ? 'citit' : undefined;

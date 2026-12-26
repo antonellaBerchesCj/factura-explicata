@@ -17,21 +17,27 @@ export const EXPLICATII_GAZ = {
   altceva: ['Alt cost', 'Un rând pe care nu l-am recunoscut. Întreabă furnizorul ce reprezintă.', 'altele'],
 };
 const tipGaz = (k, kwh) =>
-  /oug|ordonanta|plafon|compensa/.test(k) ? 'limitare' : /distributi/.test(k) ? 'distributie' : /transport/.test(k) ? 'transport' : /inmagazin/.test(k) ? 'inmagazinare'
+  /oug|ordonanta|plafon|compensa/.test(k) ? 'limitare' : /distributi/.test(k) ? 'distributie' : /transport|capacitate/.test(k) ? 'transport' : /inmagazin/.test(k) ? 'inmagazinare'
   : /acciz/.test(k) ? 'acciza' : /abonament|taxafixa/.test(k) ? 'abonament' : kwh ? (/gaz|furnizare|energie|consum/.test(k) ? 'gaz' : 'altceva') : /reducere|discount|dobanda|penalit/.test(k) ? 'altceva' : 'serviciu';
 
 export function citesteGaz(pagini, baza = {}) {
   const L = randuri(pagini), f = { fel: 'gaz', randuri: [], compozitie: [], finale: [], furnizor: baza.furnizor };
-  for (const r of L) {
+  for (const [ir, r] of L.entries()) {
     const k = r.k.replace(/^\d+/, '');
     const fin = r.t.match(/pre[tțţ]\s+final\s+facturat.*?(\d[.,]\d{4,6})\s*lei\s*\/\s*kwh/i);
     if (fin && /tvainclus/.test(k)) { f.finale.push({ interval: interval(r.t), p: numere(fin[1])[0][0].n }); continue; }
     if (/^(sub)?total/.test(k) || !/\p{L}{3}/u.test(r.t)) continue;
     const u = (r.t.match(/(?<![\p{L}\d\/])(kwh|mwh|buc|luna|luni|zi|zile|serv)(?![\p{L}\d\/])/iu) || [])[1]; if (!u) continue;
-    const c = r.cel.find(c => /\p{L}{3}/u.test(c.t)), kwh = /wh/i.test(u), n = numere(r.t), m = calcul(n), tip = tipGaz(cheie(c.t), kwh);
-    if (m) f.randuri.push({ tip, nume: c.t.slice(0, 70), q: m.q, p: m.p, v: m.v, tva: m.tva, um: kwh ? 'kWh' : u.toLowerCase(), interval: interval(r.t), pagina: r.pagina,
+    const c = r.cel.find(c => /\p{L}{3}/u.test(c.t) && !/^(kwh|mwh|luna|luni|zile|serv)$/i.test(c.t)) || L[ir - 1]?.cel.at(-1) || r.cel[0], kwh = /wh/i.test(u), n = numere(r.t), m = calcul(n), tip = tipGaz(cheie(c.t), kwh);
+    if (m) f.randuri.push({ tip, nume: c.t.slice(0, 70), q: m.q, p: kwh && m.z === 2 && Math.abs(m.q * m.p - m.v) > 0.0101 ? rot(m.v / m.q, 6) : m.p, z: m.z, v: m.v, tva: m.tva, um: kwh ? 'kWh' : u.toLowerCase(), interval: interval(r.t), pagina: r.pagina,
       cota: [0.21, 0.19].find(x => m.tva != null && Math.abs(m.tva - m.v * x) < 0.021) });
     else if (kwh && n.length === 2 && n[1][0].z >= 4 && Math.abs(n[1][0].n) < 2 && tip !== 'limitare') f.compozitie.push({ tip: /furnizare/.test(k) ? 'total' : tip, nume: c.t.slice(0, 50), p: n[1][0].n, interval: interval(r.t) });
+  }
+  // prețul foarte mic, scris rotunjit la 0,00, și același tabel repetat pe altă pagină: păstrăm varianta cu mai multe zecimale
+  const B = L.filter(r => /bazadeimpozitare|totalfaratva/.test(r.k)).flatMap(r => bani(r.t)), suma = a => a.reduce((s, r) => s + r.v, 0), seP = a => B.some(b => Math.abs(suma(a) - b) <= 0.011 * a.length);
+  if (B.length && !seP(f.randuri)) {
+    const u = f.randuri.filter((r, i) => !f.randuri.some((y, j) => j !== i && y.pagina !== r.pagina && Math.abs(y.q - r.q) < 0.001 && y.v === r.v && (y.z > r.z || (y.z === r.z && j < i))));
+    if (seP(u)) f.randuri = u;
   }
   const G = f.randuri.filter(r => r.tip === 'gaz' && r.q > 0);
   const D = f.randuri.filter(r => r.tip === 'distributie' && r.q > 0), kw = G.length ? G : D;
@@ -92,7 +98,7 @@ export function analizeazaGaz(f) {
   const lim = R.filter(r => r.tip === 'limitare'), inLim = f.deLa && f.panaLa && f.deLa <= LIMITARE[1] && f.panaLa >= LIMITARE[0], casa = -S(lim, cu);
   if (lim.length && casa > 0) {
     const qk = rot(Math.abs(lim.reduce((s, r) => s + r.q, 0)), 3), tot = Math.abs(qk - f.consum) < 1;
-    adauga('limitare', tot || !inLim || f.panaLa > LIMITARE[1] ? DA : VER, 'Reducerea prin lege', `Statul limitează prețul la gaze pentru casnici. Așa ai plătit cu ${lei(casa)} mai puțin, cu TVA. ${tot ? 'Reducerea acoperă tot consumul.' : `Reducerea acoperă ${nr(qk, 1)} kWh din ${nr(f.consum, 1)} kWh.`} Se aplică până la ${zi(LIMITARE[1])}.`, tot ? {} : { normal: 'Pentru o parte din perioadă, prețul din contract poate fi deja mai mic.', faci: 'Întreabă furnizorul de ce restul consumului nu are reducere.' });
+    adauga('limitare', tot || !inLim || f.panaLa > LIMITARE[1] ? DA : VER, 'Reducerea prin lege', `${inLim ? 'Statul limitează' : 'Statul a limitat'} prețul la gaze pentru casnici. Așa ai plătit cu ${lei(casa)} mai puțin, cu TVA. ${tot ? 'Reducerea acoperă tot consumul.' : `Reducerea acoperă ${nr(qk, 1)} kWh din ${nr(f.consum, 1)} kWh.`} ${inLim ? `Se aplică până la ${zi(LIMITARE[1])}.` : 'Era regula din perioada acestei facturi.'}`, tot ? {} : { normal: 'Pentru o parte din perioadă, prețul din contract poate fi deja mai mic.', faci: 'Întreabă furnizorul de ce restul consumului nu are reducere.' });
   } else if (inLim) adauga('limitare', NU, 'Limitarea prețului', `Până la ${zi(LIMITARE[1])}, casnicii plătesc prețul mai mic dintre cel din contract și cel calculat după OUG 12/2026. Nu am găsit un rând separat pentru asta. Este normal dacă prețul din contract e deja mai mic.`);
 
   const gz = R.filter(r => r.tip === 'gaz' && r.q > 0);

@@ -37,16 +37,15 @@ label{display:block;font-size:15px;font-weight:600}label input,label select{marg
 .zona{border:2px dashed var(--ln);border-radius:12px;padding:30px 18px;text-align:center;font-weight:400;cursor:pointer;display:block}.zona.peste,.zona:hover{border-color:var(--pk)}.zona b{display:block;font-size:20px;overflow-wrap:anywhere}
 .zona:focus-within{outline:3px solid var(--pk);outline-offset:2px}#fisier{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
 #genereaza{width:100%;font-size:19px;min-height:56px}.leg{background:none;border:0;padding:6px 0;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-weight:500;font-size:16px}
-.rl{display:flex;flex-wrap:wrap;gap:4px 22px}#mesaj{background:var(--ice);border-radius:10px;padding:14px 16px}
-.sus .cef{font-size:21px;margin:26px 0 10px}dl.fz{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;margin:0}dl.fz dt,dl.fz dd{font-size:17px;line-height:1.45;padding:8px 0;border-top:1px solid var(--ln)}dl.fz dt{color:var(--ink);font-weight:700}dl.fz dd{margin:0;font-weight:400}.sus{align-items:start}.sig p{max-width:60ch;font-size:16px}.sig p.sm{font-size:15px}
+.rl{display:flex;flex-wrap:wrap;gap:4px 22px}#mesaj,#mesajman{background:var(--ice);border-radius:10px;padding:14px 16px}
+.sus .cef{font-size:21px;margin:26px 0 10px}dl.fz{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;margin:0}dl.fz dt,dl.fz dd{font-size:17px;line-height:1.45;padding:8px 0;border-top:1px solid var(--ln)}dl.fz dt{color:var(--ink);font-weight:700}dl.fz dd{margin:0;font-weight:400}dl.fz .lucru{display:block;margin-top:4px;font-size:15px}@media(max-width:560px){dl.fz{display:block}dl.fz dt{padding-bottom:0}dl.fz dd{border-top:0;padding-top:2px}}.sus{align-items:start}.sig p{max-width:60ch;font-size:16px}.sig p.sm{font-size:15px}
 @media(max-width:800px){.sus{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="band ice"><div class="in sus">
 <div><h1>Înțelege facturile de curent, gaze, apă și întreținere</h1>
 <p>Încarci factura PDF și apeși un buton. Îți arătăm pentru ce plătești, refacem calculul și îți spunem ce merită verificat.</p>
 <h2 class="cef">Ce facturi poți verifica</h2>
-<dl class="fz"><dt>Curent</dt><dd>Enel, PPC, E.ON, ENGIE, Premier Energy, Electrica (doar facturi de corecție)</dd><dt>Gaze</dt><dd>E.ON, ENGIE, Premier Energy</dd><dt>Apă</dt><dd>furnizorul tău local (testată pe o singură factură)</dd><dt>Întreținere</dt><dd>notele de plată E-BLOC</dd></dl>
-<p class="mut sm">Ai alt furnizor? Poți încerca, dar compară totalul și consumul cu factura.</p></div>
+<dl class="fz"><dt>Curent electric</dt><dd>E.ON Energie România, ENGIE România, Electrica Furnizare, Nova Power &amp; Gas, PPC Energie (fostul Enel), Hidroelectrica, Premier Energy Furnizare, Tinmar Energy<span class="mut lucru">În lucru: MET România Energy, Axpo Energy România, Alive Capital</span></dd><dt>Gaze naturale</dt><dd>Hidroelectrica, Electrica Furnizare, PPC Energie, Premier Energy Furnizare, Nova Power &amp; Gas, ENGIE România, E.ON Energie România, Tinmar Energy<span class="mut lucru">În lucru: Romgaz, Gaz Est, Gaz Nord Est, Gaz Vest Trading, Axpo Energy România</span></dd><dt>Apă și canalizare</dt><dd>Apa Nova București, Aquatim, Compania de Apă Someș, ApaVital Iași, Compania de Apă Arad, Aquaserv, Aquacaraș, Apa Canal Galați, Hidro Prahova, Compania Regională de Apă Bacău</dd><dt>Întreținere bloc</dt><dd>note de plată E-BLOC</dd></dl></div>
 <div>
 <form class="foaie" id="form">
 <label class="zona" id="zona"><input type="file" id="fisier" accept="application/pdf,.pdf"><b id="nume">Alege factura PDF</b><span class="mut" id="sub">sau trage fișierul aici</span></label>
@@ -64,6 +63,9 @@ label{display:block;font-size:15px;font-weight:600}label input,label select{marg
 <div style="border-color:var(--e)"><h3>Ce vine din contract și ce se schimbă</h3><p>Fiecare cost explicat: ce este, ce include și ce se schimbă de la 1 ianuarie 2027.</p></div></div></div></section>
 
 <main id="rez" tabindex="-1" hidden style="outline:0">
+<section class="band" id="datesec"><div class="in"><h2>Scrie cifrele de pe factură</h2><p class="mut" style="margin:-8px 0 18px">Completează primele cinci câmpuri și apasă butonul. Celelalte sunt opționale și ajută la verificări.</p>
+<form id="fman" novalidate><div class="gr" id="campuri"></div><div id="mesajman" role="alert" hidden></div><div class="rl" style="gap:12px;margin-top:22px"><button type="submit">Generează explicația</button><button type="button" class="alt" id="renunta">Renunță</button></div></form></div></section>
+
 <style>
 .mari{font-size:clamp(40px,7vw,68px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .cap{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px;align-items:end}.cap p{margin-top:12px;max-width:52ch}
@@ -105,9 +107,6 @@ dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;marg
 
 <style>.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 22px;align-items:end}.nota{margin-top:14px}</style>
 
-
-<section class="band" id="datesec"><div class="in"><h2>Scrie cifrele de pe factură</h2><p class="mut" style="margin:-8px 0 18px">Prețul, consumul, perioada și zona de rețea ajung ca să îți arătăm calculul. Restul ajută la verificări.</p>
-<div class="gr" id="campuri"></div></div></section>
 
 <section class="band"><div class="in"><div class="rl" style="gap:12px"><button type="button" id="crez">Copiază rezumatul</button><button type="button" class="alt" id="sterge">Șterge tot și încearcă altă factură</button></div></div></section>
 </main>

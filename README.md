@@ -8,14 +8,12 @@ Aplicație web gratuită care explică pe înțelesul tuturor facturile de curen
 
 ## Ce facturi poate citi
 
-| Fel | Testate pe facturi reale |
-| --- | --- |
-| Curent | Enel, PPC, E.ON, ENGIE, Premier Energy, Electrica (doar o factură de regularizare) |
-| Gaze | E.ON, ENGIE, Premier Energy |
-| Apă | o factură cu apă și servicii fixe, de la un singur furnizor |
-| Întreținere la bloc | note de plată în formatul E-BLOC |
-
-Poate citi și facturi de la alți furnizori, de exemplu Hidroelectrica, dar pe acelea nu le-am testat cu documente reale și pot lipsi cifre. Compară mereu totalul și consumul cu factura.
+| Fel | Furnizori | În lucru |
+| --- | --- | --- |
+| Curent electric | E.ON Energie România, ENGIE România, Electrica Furnizare, Nova Power & Gas, PPC Energie (fostul Enel), Hidroelectrica, Premier Energy Furnizare, Tinmar Energy | MET România Energy, Axpo Energy România, Alive Capital |
+| Gaze naturale | Hidroelectrica, Electrica Furnizare, PPC Energie, Premier Energy Furnizare, Nova Power & Gas, ENGIE România, E.ON Energie România, Tinmar Energy | Romgaz, Gaz Est, Gaz Nord Est, Gaz Vest Trading, Axpo Energy România |
+| Apă și canalizare | Apa Nova București, Aquatim, Compania de Apă Someș, ApaVital Iași, Compania de Apă Arad, Aquaserv, Aquacaraș, Apa Canal Galați, Hidro Prahova, Compania Regională de Apă Bacău | – |
+| Întreținere bloc | note de plată E-BLOC | – |
 
 **Nu poate citi:** poze, facturi scanate, PDF-uri cu parolă și facturi din afara României. La curent, poți scrie cifrele manual.
 

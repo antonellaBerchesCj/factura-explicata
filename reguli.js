@@ -1,6 +1,6 @@
 // Reface calculul facturii și spune ce se potrivește, ce merită verificat și ce nu poate fi verificat.
 import { rot, zile } from './cititor.js';
-import { tarifePentru, cotaTva, ZONE, REGULARIZARI } from './tarife.js';
+import { TARIFE, tarifePentru, cotaTva, ZONE, REGULARIZARI } from './tarife.js';
 
 export const lei = n => n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' lei';
 export const nr = (n, z = 0) => n.toLocaleString('ro-RO', { minimumFractionDigits: 0, maximumFractionDigits: z });
@@ -31,13 +31,17 @@ const TARIFATE = ['distributie', 'transport', 'introducere', 'sistem', 'certific
 const OBLIGATORII = ['distributie', 'transport', 'sistem', 'certificate', 'cogenerare', 'cfd', 'acciza'];
 const sum = (a, k = r => r.v) => a.reduce((s, x) => s + k(x), 0);
 
+// Pentru lunile fără valoare confirmată luăm cel mai apropiat tarif cunoscut. Se folosește doar la estimare.
+const apropiat = (tip, d, zona) => { const g = t => Math.min(Math.abs(Date.parse(t.de) - Date.parse(d)), Math.abs(Date.parse(t.la) - Date.parse(d))); return TARIFE.filter(t => t.tip === tip && (!t.zona || t.zona === zona)).sort((a, b) => g(a) - g(b))[0]; };
+
 // Când nu avem rândurile facturii, le estimăm din consum, prețul energiei și tarifele oficiale.
 export function estimeaza(f, pretEnergie, zona) {
   if (!f.consum || !pretEnergie || !zona || !f.deLa || !f.panaLa) return null;
   const R = [{ tip: 'energie', nume: 'Energie', q: f.consum, p: pretEnergie, v: rot(f.consum * pretEnergie), est: true }];
   for (const tip of OBLIGATORII) {
-    const T = tarifePentru(tip, f.deLa, f.panaLa, zona);
-    if (!T.length) return null;
+    if (tip === 'cfd' && f.panaLa < '2025-04-01') continue; // contribuția a apărut la 1 aprilie 2025
+    let T = tarifePentru(tip, f.deLa, f.panaLa, zona);
+    if (!T.length) { const c = apropiat(tip, f.deLa, zona); if (!c) return null; T = [{ ...c, de: f.deLa, la: f.panaLa }]; }
     let p = 0, z = 0;
     for (const t of T) { const d = zile(t.de > f.deLa ? t.de : f.deLa, t.la < f.panaLa ? t.la : f.panaLa); p += t.v[0] * d; z += d; }
     p /= z; R.push({ tip, nume: EXPLICATII[tip][0], q: f.consum, p, v: rot(f.consum * p), est: true });
@@ -57,7 +61,7 @@ export function analizeaza(f, x = {}) {
   const tva = f.tva ?? (bazaTva != null ? rot(bazaTva * cota) : null);
   const totalLuna = f.totalLuna ?? (faraTva != null ? rot(faraTva + tva) : null);
   const sold = f.sold || 0, totalPlata = f.totalPlata ?? (totalLuna != null ? rot(totalLuna + sold + (f.penalitati || 0) + (f.reducere || 0)) : null);
-  const nz = f.deLa && f.panaLa ? zile(f.deLa, f.panaLa) : null;
+  const nz = f.deLa && f.panaLa && !f.facturatAnterior ? zile(f.deLa, f.panaLa) : null;
 
   const nRand = R.reduce((s, r) => s + (r.nr || 1), 0), cate = nRand === 1 ? 'singurul rând' : `${nRand} ${nRand % 100 > 19 || nRand % 100 === 0 ? 'de ' : ''}rânduri`;
   // 1. rândurile adunate dau totalul?
@@ -102,6 +106,7 @@ export function analizeaza(f, x = {}) {
   if (f.indexVechi != null && f.indexNou != null && f.consum) {
     const kt = f.constanta || 1, a = rot((f.indexNou - f.indexVechi) * kt, 2), d = f.consum - a;
     if (Math.abs(d) <= 1) adauga('index', DA, 'Consumul din contor', `${nr(f.indexNou)} − ${nr(f.indexVechi)}${kt > 1 ? ` × ${nr(kt)} (constanta contorului)` : ''} = ${nr(a)} kWh, la fel ca pe factură.`);
+    else if (f.facturatAnterior && Math.abs(a - f.facturatAnterior - f.consum) <= 1) adauga('index', DA, 'Consumul din contor', `Contorul arată ${nr(a)} kWh. Dintre aceștia, ${nr(f.facturatAnterior)} kWh erau deja pe facturile vechi. Au rămas ${nr(f.consum)} kWh, la fel ca pe factură.`);
     else adauga('index', VER, 'Consumul din contor', `Între cele două citiri sunt ${nr(a)} kWh, dar pe factură scrie un consum de ${nr(f.consum)} kWh.`, { dif: totalLuna ? Math.abs(d) * totalLuna / f.consum : 0, normal: 'Se întâmplă după schimbarea contorului, la o regularizare sau dacă un contor vechi are o constantă de înmulțire.', faci: 'Caută pe factură cuvântul „regularizare” sau „constantă”.' });
   } else if (obisnuita) adauga('index', NU, 'Consumul din contor', 'Nu am găsit ambele citiri ale contorului.');
   if (f.citire === 'partial') adauga('estimat', VER, 'O parte din consum este estimată', 'Contorul a fost citit, dar pentru ultimele zile din perioadă furnizorul a folosit un consum aproximativ.', { normal: 'Este permis și frecvent. Diferența se corectează la următoarea citire.', faci: `Compară contorul de acasă cu indexul ${nr(f.indexNou)} de pe factură.` });
@@ -112,7 +117,7 @@ export function analizeaza(f, x = {}) {
 
   // 4. consumul față de anul trecut
   const an = f.consumAnTrecut;
-  if (an && f.consum && !(f.consum < 0)) {
+  if (an && f.consum && !(f.consum < 0) && !f.facturatAnterior) { // o corecție nu se compară cu o lună obișnuită
     const p = Math.round((f.consum / an - 1) * 100), peZi = nz ? (f.consum - an) / nz : 0;
     if (p > 30 && (peZi > 1 || !nz)) adauga('consum', VER, 'Consumul față de anul trecut', `Ai consumat ${nr(f.consum)} kWh, cu ${p}% mai mult decât în aceeași perioadă a anului trecut (${nr(an)} kWh).`, { dif: totalLuna ? (f.consum - an) * totalLuna / f.consum : 0, normal: 'Încălzire electrică, un aparat nou, mai multe persoane în casă sau o perioadă mai lungă.', faci: 'Notează indexul contorului azi și peste 24 de ore. Diferența este consumul tău pe o zi.' });
     else adauga('consum', DA, 'Consumul față de anul trecut', `Ai consumat ${nr(f.consum)} kWh față de ${nr(an)} kWh anul trecut (${p > 0 ? '+' : ''}${p}%). ${p > 30 ? 'În procente pare mult, dar înseamnă cel mult 1 kWh în plus pe zi.' : 'Nu este o creștere neobișnuită.'}`);
