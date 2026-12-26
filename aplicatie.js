@@ -4,6 +4,7 @@ import { citesteApa, analizeazaApa, EXPLICATII_APA, GRUPE_APA } from './apa.js';
 import { citesteGaz, analizeazaGaz, EXPLICATII_GAZ } from './gaz.js';
 import { citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
 import { preturi, detaliu } from './preturi.js';
+import { FELURI, CAMPURI, JUDETE, AJUTOR, MINIM, greseala, construieste, verificaManual } from './manual.js';
 import { tipScris, tipFactura } from './tip.js';
 import { ACTUALIZAT } from './tarife.js';
 
@@ -45,7 +46,7 @@ async function citestePdf(fis) {
   } finally { sarcina.destroy(); }
 }
 function verificaTip(f) {
-  if (f.litere < 40) throw new Oprire('PDF-ul conține doar o imagine, fără text, deci nu îl putem citi. Descarcă factura originală din contul tău de client. Pentru curent, poți scrie și cifrele manual.');
+  if (f.litere < 40) throw new Oprire('PDF-ul conține doar o imagine, fără text, deci nu îl putem citi. Descarcă factura originală din contul tău de client. Poți scrie și cifrele manual.');
   if (f.strain) throw new Oprire('Factura este din Republica Moldova. Aplicația citește doar facturi din România.');
   if (eApa(f) || eGaz(f) || eBloc(f)) return;
   if (f.gaz) throw new Oprire('Pare o factură de gaze, dar nu am găsit rândurile cu consumul și prețul. Verifică dacă PDF-ul are toate paginile.');
@@ -67,68 +68,61 @@ $('form').onsubmit = async e => {
 };
 $('exemplu').onclick = async () => { rand++; const { EXEMPLU } = await import('./exemplu.js'); spune(''); porneste(citeste(EXEMPLU), { exemplu: true }); };
 $('manual').onclick = () => { rand++; spune(''); porneste({ randuri: [] }, { manual: true }); };
-function porneste(n, o = {}) {
-  f = n; exemplu = !!o.exemplu; manual = !!o.manual; extra = {};
+function ajutor() {
   const ap = eApa(f), ga = eGaz(f), bl = eBloc(f);
   $('ajutorCurent').hidden = ap || ga || bl; $('ajutorBloc').hidden = !bl; $('tpret').textContent = bl ? 'Lei' : 'Lei, fără TVA'; $('ajutorApa').hidden = !ap; $('ajutorGaz').hidden = !ga;
+}
+function porneste(n, o = {}) {
+  f = n; exemplu = !!o.exemplu; manual = !!o.manual; extra = {};
+  ajutor();
   if (manual) campuri(); else $('campuri').textContent = '';
   arata(); $('rez').hidden = false; $('intro').hidden = true;
   const t = manual ? $('datesec') : $('rez');
   t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  (manual ? $('c_consum') : $('rez')).focus({ preventScroll: true });
+  (manual ? $('feluri').querySelector(':checked') : $('rez')).focus({ preventScroll: true });
 }
 $('sterge').onclick = () => { rand++; f = r = fisier = null; extra = {}; $('form').reset(); $('rez').hidden = true; $('intro').hidden = false; $('campuri').textContent = $('ver').textContent = $('ok').textContent = $('nu').textContent = $('tb').textContent = $('tf').textContent = $('ctx').textContent = $('total').textContent = $('fraza').textContent = $('cifre').textContent = $('legenda').textContent = $('pie').textContent = '';
   $('nume').textContent = 'Alege factura PDF'; $('sub').textContent = 'sau trage fișierul aici'; $('genereaza').disabled = true; spune(''); scrollTo({ top: 0 }); $('fisier').focus(); };
 
 // ---------- câmpuri ----------
 const numar = (s, intreg) => { s = s.trim(); if (!s) return undefined; const v = variante(s.replace(/[^\d.,\-−]/g, '')); if (!v.length || !isFinite(v[0].n) || !/\d/.test(s)) return undefined; return (intreg ? v[0] : v.at(-1)).n; };
-const CAMPURI = [['consum', 'Consum (kWh)', 'i'], ['pretEnergie', 'Prețul energiei, fără TVA (lei/kWh)', 'b'], ['deLa', 'Perioada, de la', 'd'], ['panaLa', 'Perioada, până la', 'd'], ['judet', 'Județul locuinței', 'j'],
-  ['totalLuna', 'Totalul lunii, cu TVA (lei)', 'b'], ['sold', 'Sold anterior (lei)', 'b'], ['totalPlata', 'Total de plată (lei)', 'b'], ['indexVechi', 'Indexul vechi', 'i'], ['indexNou', 'Indexul nou', 'i']], OBLIG = 5;
-// Rețeaua de distribuție se află din județ.
-const JUDETE = {
-  delgaz: 'Bacău, Botoșani, Iași, Neamț, Suceava, Vaslui',
-  deer: 'Alba, Bihor, Bistrița-Năsăud, Brașov, Brăila, Buzău, Cluj, Covasna, Dâmbovița, Galați, Harghita, Maramureș, Mureș, Prahova, Satu Mare, Sălaj, Sibiu, Vrancea',
-  oltenia: 'Argeș, Dolj, Gorj, Mehedinți, Olt, Teleorman, Vâlcea',
-  rer: 'Arad, București, Caraș-Severin, Călărași, Constanța, Giurgiu, Hunedoara, Ialomița, Ilfov, Timiș, Tulcea',
-};
 const azi = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 // Doar pentru „Nu am PDF, scriu cifrele”.
+let felMan = 'curent';
+const listaCampuri = () => CAMPURI[felMan].slice().sort((a, b) => (b[3] || 0) - (a[3] || 0));
 function campuri() {
-  const jud = Object.entries(JUDETE).flatMap(([z, l]) => l.split(', ').map(j => [j, z])).sort((x, y) => x[0].localeCompare(y[0], 'ro'));
-  $('campuri').innerHTML = CAMPURI.map(([k, l, t], i) => `<label>${l}${i < OBLIG ? '' : ' <span class="mut" style="font-weight:400">opțional</span>'}${t === 'j'
-    ? `<select id="c_${k}"><option value="">Alege județul</option>${jud.map(([j, z]) => `<option value="${z}">${j}</option>`).join('')}</select>`
-    : `<input id="c_${k}" ${t === 'd' ? `type="date" min="2025-01-01" max="${azi()}"` : `inputmode="decimal" autocomplete="off"${k === 'pretEnergie' ? ' placeholder="de exemplu 0,60"' : k === 'consum' ? ' placeholder="de exemplu 150"' : ''}`}>`}</label>`).join('');
+  const jud = Object.entries(JUDETE).flatMap(([z, l]) => l.split(', ').map(j => [j, z])).sort((x, y) => x[0].localeCompare(y[0], 'ro')), op = (t, L) => `<option value="">${t}</option>${L.map(([a, b]) => `<option value="${b}">${a}</option>`).join('')}`;
+  const acum = new Date(), luni = Array.from({ length: 24 }, (_, i) => new Date(acum.getFullYear(), acum.getMonth() - i, 1).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' }));
+  $('feluri').innerHTML = FELURI.map(([k, l]) => `<label><input type="radio" name="felman" value="${k}"${k === felMan ? ' checked' : ''}><span>${l}</span></label>`).join('');
+  $('ajutman').textContent = AJUTOR[felMan];
+  $('campuri').innerHTML = listaCampuri().map(([k, l, t, ob, ex]) => `<label>${l}${ob ? '' : ' <span class="mut" style="font-weight:400">opțional</span>'}${t === 'j' ? `<select id="c_${k}">${op('Alege județul', jud)}</select>`
+    : t === 'm' ? `<select id="c_${k}">${op('Alege luna', luni.map(x => [x, x]))}</select>`
+    : `<input id="c_${k}" ${t === 'd' ? `type="date" min="${MINIM[felMan]}" max="${azi()}"` : `inputmode="decimal" autocomplete="off"${ex ? ` placeholder="${ex}"` : ''}`}>`}</label>`).join('');
   spuneMan('');
 }
+$('feluri').onchange = e => { felMan = e.target.value; campuri(); ascundeRezultat(); $('feluri').querySelector(':checked').focus(); };
+const ascundeRezultat = () => document.querySelectorAll('#rez > section').forEach(x => { x.hidden = x.id !== 'datesec'; });
 const spuneMan = (t, camp) => {
   $('mesajman').textContent = t; $('mesajman').hidden = !t;
   document.querySelectorAll('#campuri [aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
-  if (camp) { document.querySelectorAll('#rez > section').forEach(x => { x.hidden = x.id !== 'datesec'; }); $('c_' + camp).setAttribute('aria-invalid', 'true'); $('c_' + camp).focus(); }
+  if (camp) { ascundeRezultat(); $('c_' + camp).setAttribute('aria-invalid', 'true'); $('c_' + camp).focus(); }
 };
 $('renunta').onclick = () => $('sterge').click();
 $('fman').onsubmit = e => {
   e.preventDefault();
   const n = {};
-  for (const [i, [k, l, t]] of CAMPURI.entries()) {
-    const s = $('c_' + k).value.trim(), v = t === 'd' || t === 'j' ? s : numar(s, t === 'i');
+  for (const [k, l, t, ob] of listaCampuri()) {
+    const s = $('c_' + k).value.trim(), v = 'djm'.includes(t) ? s : numar(s, t !== 'p');
     if (!s && $('c_' + k).validity.badInput) return spuneMan(`Data nu este completă la „${l}”.`, k);
-    if (!s) { if (i < OBLIG) return spuneMan(t === 'j' ? 'Alege județul. Din el aflăm tariful de distribuție.' : `Completează „${l}”.`, k); continue; }
+    if (!s) { if (ob) return spuneMan(t === 'j' ? 'Alege județul. Din el aflăm tariful de distribuție.' : t === 'm' ? 'Alege luna.' : `Completează „${l}”.`, k); continue; }
     if (v === undefined) return spuneMan(`La „${l}”, scrie doar cifre.`, k);
     n[k] = v;
   }
-  if (!(n.consum > 0)) return spuneMan('Consumul trebuie să fie mai mare decât 0.', 'consum');
-  if (!(n.pretEnergie >= 0.05 && n.pretEnergie <= 5)) return spuneMan('Prețul energiei pare greșit. Scrie-l în lei pentru un kWh, de exemplu 0,60.', 'pretEnergie');
-  for (const k of ['deLa', 'panaLa']) if (n[k] > azi()) return spuneMan('Perioada de pe factură nu poate fi în viitor. Alege cel târziu data de azi.', k);
-  if (n.panaLa < n.deLa) return spuneMan('Data de sfârșit este înaintea celei de început.', 'panaLa');
-  for (const k of ['indexVechi', 'indexNou']) if (n[k] < 0) return spuneMan('Indexul de pe contor nu poate fi negativ.', k);
-  if ((n.indexVechi == null) !== (n.indexNou == null)) return spuneMan('Scrie ambele indexuri sau lasă-le goale pe amândouă.', n.indexVechi == null ? 'indexVechi' : 'indexNou');
-  if (n.indexVechi > n.indexNou) return spuneMan('Indexul vechi trebuie să fie mai mic sau egal cu cel nou. Dacă ți s-a schimbat contorul, lasă ambele câmpuri goale.', 'indexVechi');
-  if (n.totalLuna <= 0) return spuneMan('Totalul lunii trebuie să fie mai mare decât 0.', 'totalLuna');
-  if (n.deLa < '2025-01-01' || n.panaLa > '2027-12-31') return spuneMan('Avem tarife oficiale doar pentru 2025, 2026 și 2027. Alege o perioadă din acești ani.', n.deLa < '2025-01-01' ? 'deLa' : 'panaLa');
+  const g = greseala(felMan, n, azi()); if (g) return spuneMan(...g);
   spuneMan('');
-  extra = { pretEnergie: n.pretEnergie }; n.zona = n.judet; delete n.judet; delete n.pretEnergie;
-  f = { randuri: [], ...n };
-  arata();
+  extra = felMan === 'curent' ? { pretEnergie: n.pret } : {};
+  f = construieste(felMan, n);
+  ajutor(); arata();
   $('datesec').nextElementSibling.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 };
 
@@ -162,10 +156,12 @@ function pie(g, s, pc) {
 function arata() {
   if (!f) return;
   r = analizeaza(f, { ...extra, zona: f.zona });
+  if (manual) r = verificaManual(f, r);
   const plin = r.totalLuna != null || r.R.length, ver = r.C.filter(c => c.stare === 'verifica'), ok = r.C.filter(c => c.stare === 'ok'), nu = r.C.filter(c => c.stare === 'nu');
   document.querySelectorAll('#rez > section').forEach(s => { s.hidden = s.id === 'datesec' ? !manual : !plin && manual; });
   $('ctx').textContent = [exemplu && 'Exemplu cu o factură inventată', f.furnizor && !exemplu && f.furnizor, f.numar && `factura ${f.numar}`, f.luna ? f.luna : f.deLa && f.panaLa && `${zi(f.deLa)} – ${zi(f.panaLa)}`, !f.deLa && f.emisa && `din ${zi(f.emisa)}`].filter(Boolean).join(' · ');
-  $('fel').textContent = eBloc(f) ? 'Întreținere bloc' : eGaz(f) ? 'Factură de gaze' : eApa(f) ? (f.randuri.some(a => a.tip === 'canalizare') ? 'Factură de apă și canalizare' : 'Factură de apă') : manual ? 'Curent electric, din cifrele tale' : 'Factură de curent electric';
+  $('fel').textContent = eBloc(f) ? 'Întreținere bloc' : eGaz(f) ? 'Factură de gaze' : eApa(f) ? (f.randuri.some(a => a.tip === 'canalizare') ? 'Factură de apă și canalizare' : 'Factură de apă') : 'Factură de curent electric';
+  if (manual) $('fel').textContent += ', din cifrele tale';
   const tip = manual ? null : tipFactura(f, r);
   $('tip').hidden = !tip; $('tip').innerHTML = tip ? `<b>${esc(tip[0])}</b><span>${esc(tip[1])}</span>` : '';
   $('total').textContent = r.totalPlata != null ? lei(r.totalPlata) : 'Nu am găsit suma';
@@ -176,7 +172,7 @@ function arata() {
   $('soc').innerHTML = [['Costul acestei facturi', r.totalLuna], [vechi > 0 ? 'Sume mai vechi' : f.sold < 0 ? 'Aveai deja la furnizor' : 'Sume scăzute', vechi], ['De plată', tp]].map(([a, b], i) => `<div><span>${a}</span><b>${i === 1 ? (b > 0 ? '+ ' : '− ') : ''}${esc(lei(i === 1 ? Math.abs(b) : b || 0))}</b></div>`).join('');
   $('fraza').textContent = [
     r.totalPlata != null && r.totalPlata < 0 && !credit ? 'Suma este negativă: furnizorul îți datorează bani sau îi scade din facturile viitoare.' : '',
-    r.scazut ? `Consumul din această perioadă costă ${lei(r.costConsum)}, dar ${lei(-r.scazut)} fuseseră deja facturați pe estimare și se scad.` : r.totalLuna == null ? '' : f.doarRegularizare ? `Factura aceasta este doar o corecție de ${lei(r.totalLuna)}.${vechi > 0.05 ? ` Restul de ${lei(vechi)} vine din facturi mai vechi.` : ''}` : vechi > 0.05 ? `Din ei, ${lei(r.totalLuna)} sunt pentru perioada aceasta, iar ${lei(vechi)} sunt sume mai vechi sau suplimentare.` : credit ? `${tp > 0 ? `Mai ai de plată ${lei(tp)}.` : tp < 0 ? `Nu ai nimic de plătit acum, iar ${lei(-tp)} îți rămân la furnizor.` : 'Nu ai nimic de plătit acum.'} Factura costă ${lei(r.totalLuna)}, dar ${f.sold < 0 ? `aveai deja ${lei(-vechi)} la furnizor, dintr-o plată în plus sau în avans` : `s-au scăzut ${lei(-vechi)}`}.` : vechi < -0.05 ? `Perioada aceasta costă ${lei(r.totalLuna)}, din care s-au scăzut ${lei(-vechi)}.` : r.estimat && f.totalLuna == null ? 'Este o estimare din consum și din tarifele cunoscute de noi.' : eBloc(f) ? 'Este partea ta din cheltuielile blocului.' : f.sold == null ? 'Nu am găsit pe factură sume vechi de plată.' : 'Toată suma este pentru perioada aceasta. Nu ai sume vechi de plată.',
+    r.scazut ? `Consumul din această perioadă costă ${lei(r.costConsum)}, dar ${lei(-r.scazut)} fuseseră deja facturați pe estimare și se scad.` : r.totalLuna == null ? '' : f.doarRegularizare ? `Factura aceasta este doar o corecție de ${lei(r.totalLuna)}.${vechi > 0.05 ? ` Restul de ${lei(vechi)} vine din facturi mai vechi.` : ''}` : vechi > 0.05 ? `Din ei, ${lei(r.totalLuna)} sunt pentru perioada aceasta, iar ${lei(vechi)} sunt sume mai vechi sau suplimentare.` : credit ? `${tp > 0 ? `Mai ai de plată ${lei(tp)}.` : tp < 0 ? `Nu ai nimic de plătit acum, iar ${lei(-tp)} îți rămân la furnizor.` : 'Nu ai nimic de plătit acum.'} Factura costă ${lei(r.totalLuna)}, dar ${f.sold < 0 ? `aveai deja ${lei(-vechi)} la furnizor, dintr-o plată în plus sau în avans` : `s-au scăzut ${lei(-vechi)}`}.` : vechi < -0.05 ? `Perioada aceasta costă ${lei(r.totalLuna)}, din care s-au scăzut ${lei(-vechi)}.` : r.estimat && f.totalLuna == null ? 'Este o estimare din consum și din tarifele cunoscute de noi.' : manual ? 'Este un calcul din cifrele scrise de tine.' : eBloc(f) ? 'Este partea ta din cheltuielile blocului.' : f.sold == null ? 'Nu am găsit pe factură sume vechi de plată.' : 'Toată suma este pentru perioada aceasta. Nu ai sume vechi de plată.',
     f.scadenta && !(tp != null && tp <= 0) ? `Termen de plată: ${zi(f.scadenta)}.` : ''].filter(Boolean).join(' ');
   $('cifre').innerHTML = [['Consum pe zi', r.peZi > 0 && `${nr(r.peZi, 1)} kWh`], ['Cost pe zi', !f.doarRegularizare && r.leiZi > 0 && lei(r.leiZi)], ['Reducere prin lege, deja scăzută', r.casa > 0 && lei(r.casa), r.casa > 0 && r.totalLuna > 0 && !r.scazut ? `Statul ${f.panaLa && (eGaz(f) ? f.panaLa >= '2026-04-01' : false) ? 'limitează' : 'limita'} prețul. Fără această regulă, factura ar fi costat ${lei(Math.round((r.totalLuna + r.casa) * 100) / 100)}.` : 'Statul a limitat prețul. Suma este scăzută deja din total.'], ['Partea fixă, cu TVA', r.fix > 0 && lei(r.fix)], ['Partea fixă din total', r.fix > 0 && r.totalLuna > 0 && `${Math.round(r.fix / r.totalLuna * 100)}%`]].filter(a => a[1]).map(([a, b, c]) => `<div${c ? ' class="lat"' : ''}><dt>${a}</dt><dd>${esc(b)}</dd>${c ? `<dd class="ex">${esc(c).replace(/ lei/g, "\u00a0lei")}</dd>` : ''}</div>`).join('');
   // prețurile: contract, stat, 2027
@@ -212,7 +208,7 @@ function arata() {
   const li = c => `<li><b>${esc(c.titlu)}</b>${lege(c.text)}</li>`; $('ok').innerHTML = ok.map(li).join(''); $('nu').innerHTML = nu.map(li).join('');
   // tabel
   $('pasi').hidden = !r.R.length;
-  $('notacalc').textContent = f.doarRegularizare ? 'Am adunat toate rândurile cu plus și cu minus, apoi TVA.' : r.estimat ? 'Nu avem rândurile facturii, așa că le-am calculat din consum și din tarifele cunoscute de noi. Factura ta poate avea și alte costuri.' : eBloc(f) ? 'Înmulțim cantitatea cu prețul la fiecare rând, apoi adunăm.' : eApa(f) || eGaz(f) ? 'Înmulțim cantitatea cu prețul, adunăm, apoi adăugăm TVA la fiecare rând.' : 'Înmulțim consumul cu fiecare preț, adunăm, apoi adăugăm TVA.';
+  $('notacalc').textContent = f.doarRegularizare ? 'Am adunat toate rândurile cu plus și cu minus, apoi TVA.' : r.estimat ? 'Nu avem rândurile facturii, așa că le-am calculat din consum și din tarifele cunoscute de noi. Factura ta poate avea și alte costuri.' : eBloc(f) ? (manual ? 'Adunăm sumele scrise de tine.' : 'Înmulțim cantitatea cu prețul la fiecare rând, apoi adunăm.') : eApa(f) || eGaz(f) ? 'Înmulțim cantitatea cu prețul, adunăm, apoi adăugăm TVA la fiecare rând.' : 'Înmulțim consumul cu fiecare preț, adunăm, apoi adăugăm TVA.';
   const uni = a => eBloc(f) ? ({ pers: ' persoane', cota: ' (cotă)', ap: ' ap.' }[a.um] || ' ' + a.um) : eApa(f) || eGaz(f) ? (/^(m³|kWh)$/.test(a.um) ? ' ' + a.um : '') : a.tip === 'abonament' && a.q ? '' : ' kWh';
   const vazute = new Set(), per = a => (a.interval ? `${zi(a.interval[0])} – ${zi(a.interval[1])}` : '');
   const descrie = a => {
@@ -220,7 +216,7 @@ function arata() {
     const ce = nou ? (eBloc(f) ? EXPLICATII_BLOC[a.tip][1] : detaliu(f, a)) : (eBloc(f) && a.um !== 'm³') || (!a.interval && !eBloc(f)) ? `Tot la „${explica(a)[0]}”, explicat mai sus.` : `La fel ca mai sus, ${a.interval ? 'pentru altă perioadă' : 'pentru alt contor'}.`;
     return [ce, a.interval && (a.interval[0] !== f.deLa || a.interval[1] !== f.panaLa) && `Perioada: ${per(a)}.`].filter(Boolean).join(' ');
   };
-  $('tb').innerHTML = r.R.map(a => { const q = a.q == null ? '' : nr(a.q, 3) + uni(a), p = a.p == null ? '' : a.p.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  $('tb').innerHTML = r.R.map(a => { const q = a.q == null || a.um === 'lei' ? '' : nr(a.q, 3) + uni(a), p = a.p == null || a.um === 'lei' ? '' : a.p.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     return `<tr><td><b>${esc((a.tip === 'serviciu' || eBloc(f)) && a.nume ? a.nume : explica(a)[0])}</b><small>${lege(descrie(a))}</small></td><td>${q}</td><td>${p}</td><td>${nr2(a.v)}</td>${q ? `<td class="calc">${q} × ${p} lei</td>` : ''}</tr>`; }).join('');
   const rd = (a, b, c) => `<tr><td>${a}<small>${esc(c)}</small></td><td></td><td></td><td>${nr2(b)}</td></tr>`, rot0 = Math.round(((r.totalPlata ?? 0) - r.total) * 100) / 100;
   $('tf').innerHTML = r.R.length ? rd(eBloc(f) ? 'Total rânduri' : 'Total fără TVA', r.total, 'Toate rândurile de mai sus, adunate.')

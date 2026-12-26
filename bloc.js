@@ -112,7 +112,7 @@ const IMPART = [
   ['m³', 'După contoarele tale', 'Scad dacă folosești mai puțină apă.', 'ctr'], ['Gcal', 'După căldura consumată', 'Scad dacă încălzești mai puțin.', 'ctr'], ['kWh', 'După energia consumată', 'Scad dacă folosești mai puțin.', 'ctr'],
   ['pers', 'După numărul de persoane', 'Costul blocului se împarte la toate persoanele declarate, apoi se înmulțește cu câte sunteți voi.', ''],
   ['cota', 'După mărimea apartamentului', 'Fiecare apartament are o cotă-parte, calculată din suprafață. Cu cât e mai mare, cu atât plătești mai mult.', ''],
-  ['mp', 'După suprafață', 'Prețul pe metru pătrat, înmulțit cu suprafața apartamentului.', ''], ['ap', 'La fel pentru fiecare apartament', 'Aceeași sumă, indiferent de mărime sau de câte persoane sunt.', ''], ['buc', 'Alte costuri', '', ''],
+  ['mp', 'După suprafață', 'Prețul pe metru pătrat, înmulțit cu suprafața apartamentului.', ''], ['ap', 'La fel pentru fiecare apartament', 'Aceeași sumă, indiferent de mărime sau de câte persoane sunt.', ''], ['buc', 'Alte costuri', '', ''], ['lei', 'Costurile lunii', 'Sumele scrise de tine de pe nota de plată.', ''],
 ];
 export function preturiBloc(f, r) {
   const n = (x, z = 4) => x.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: z }), U = { pers: 'persoane', cota: '(cota ta)', ap: 'apartament', 'm³': 'm³' };
@@ -123,8 +123,8 @@ export function preturiBloc(f, r) {
       const ct = CONTINE[xs[0].tip] || [];
       return { include: ct[0], nuInclude: ct[1], nume: xs[0].tip === 'altceva' ? xs[0].nume : nume, suma: `${n(v, 2)} lei`, v, proc: v > 0 && r.totalLuna > 0 ? `${v / r.totalLuna < 0.01 ? 'sub 1' : Math.round(v / r.totalLuna * 100)}% din total` : '',
         ce: ce + (xs[0].tip === 'corectie' ? (v <= 0 ? ' Luna aceasta este în favoarea ta.' : ' Luna aceasta plătești în plus.') : ''), cine,
-        calcul: unP && um === 'm³' && xs.length > 1 ? `${xs.map(x => nr(x.q, 3)).join(' + ')} = ${nr(q, 3)} m³ × ${n(xs[0].p)} lei` : um === 'ap' ? (xs.length === 1 ? 'Sumă fixă pe apartament' : `${xs.map(x => n(x.v, 2)).join(' + ')} lei`) : xs.map(x => `${nr(x.q, 3)} ${U[um] || um} × ${n(x.p)} lei`).join(' și '),
-        pret: um === 'm³' && unP ? `${n(xs[0].p)} lei/m³` : '', factura: `Pe notă scrie ${[...new Set(xs.map(x => `„${x.nume}”`))].join(', ')}.` };
+        calcul: unP && um === 'm³' && xs.length > 1 ? `${xs.map(x => nr(x.q, 3)).join(' + ')} = ${nr(q, 3)} m³ × ${n(xs[0].p)} lei` : um === 'lei' ? '' : um === 'ap' ? (xs.length === 1 ? 'Sumă fixă pe apartament' : `${xs.map(x => n(x.v, 2)).join(' + ')} lei`) : xs.map(x => `${nr(x.q, 3)} ${U[um] || um} × ${n(x.p)} lei`).join(' și '),
+        pret: um === 'm³' && unP ? `${n(xs[0].p)} lei/m³` : '', factura: f.manual ? '' : `Pe notă scrie ${[...new Set(xs.map(x => `„${x.nume}”`))].join(', ')}.` };
     }).sort((a, b) => b.v - a.v), c];
   }).filter(g => g[2].length);
   const pu = t => f.randuri.find(x => x.tip === t && x.um === 'm³')?.p, pa = pu('apa'), pc = pu('canal'), pers = f.randuri.filter(x => x.um === 'pers').reduce((a, x) => a + x.v, 0);

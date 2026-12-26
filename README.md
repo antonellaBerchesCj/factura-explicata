@@ -15,7 +15,7 @@ Aplicație web gratuită care explică pe înțelesul tuturor facturile de curen
 | Apă și canalizare | Apa Nova București, Aquatim, Compania de Apă Someș, ApaVital Iași, Compania de Apă Arad, Aquaserv, Aquacaraș, Apa Canal Galați, Hidro Prahova, Compania Regională de Apă Bacău | – |
 | Întreținere bloc | note de plată E-BLOC | – |
 
-**Nu poate citi:** poze, facturi scanate, PDF-uri cu parolă și facturi din afara României. La curent, poți scrie cifrele manual.
+**Nu poate citi:** poze, facturi scanate, PDF-uri cu parolă și facturi din afara României. Dacă nu ai PDF, poți scrie cifrele manual.
 
 ## Cum o folosești
 
