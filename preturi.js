@@ -4,6 +4,8 @@ import { TARIFE, tarifePentru } from './tarife.js';
 import { zi } from './reguli.js';
 
 export const VERIFICAT = '26 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
+const ORD = { distributie: { deer: '74/2026', oltenia: '75/2026', delgaz: '76/2026', rer: '77/2026' }, transport: '78/2026', introducere: '78/2026', sistem: '60/2026', cogenerare: '72/2026', cfd: '80/2026' };
+const ordin = (tip, zona) => { const o = tip === 'distributie' ? ORD.distributie[zona] : ORD[tip]; return o ? `Ordinul ANRE ${o}` : ''; };
 const AN = ['2027-01-01', '2027-01-31'];
 
 // [nume, ce este și de ce plătești, cine primește banii]
@@ -186,26 +188,22 @@ export function preturi(f, r) {
   if (viitor && fel === 'curent' && q > 0 && poz.some(o => o.tip === 'distributie')) {
     const z = o => (o.tip === 'cfd' ? 6 : 5), b = x => (Math.abs(x) < 0.005 ? 'sub 1 ban' : `${x > 0 ? '+' : '−'}${n(Math.abs(x), 2)} lei`), g = (t, l) => ({ t, l });
     // Peste tot comparăm prețul de pe factura aceasta cu cel din 2027.
-    const rd2 = x => Math.round(x * 100) / 100, st = poz.filter(o => o.pNou != null).map(o => ({ ...o, d: (o.pNou - o.p) * q, sch: Math.abs(o.pNou - o.p) > 5e-7 })), rand = o => [o.nume, `${n(o.p, z(o))} → ${n(o.pNou, z(o))} lei/kWh`, b(o.d)];
-    const sus = st.filter(o => o.sch && o.d > 0).sort((x, y) => y.d - x.d).map(rand), jos = st.filter(o => o.sch && o.d < 0).sort((x, y) => x.d - y.d).map(rand), fix = st.filter(o => !o.sch).map(o => [o.nume, `Rămâne ${n(o.p, z(o))} lei/kWh.`, '']);
+    const rd2 = x => Math.round(x * 100) / 100, st = poz.filter(o => o.pNou != null).map(o => ({ ...o, d: (o.pNou - o.p) * q, sch: Math.abs(o.pNou - o.p) > 5e-7 })), rand = o => [o.nume, `${n(o.p, z(o))} → ${n(o.pNou, z(o))} lei/kWh`, b(o.d), ordin(o.tip, zona)];
+    const sus = st.filter(o => o.sch && o.d > 0).sort((x, y) => y.d - x.d).map(rand), jos = st.filter(o => o.sch && o.d < 0).sort((x, y) => x.d - y.d).map(rand), fix = st.filter(o => !o.sch).map(o => [o.nume, `Rămâne ${n(o.p, z(o))} lei/kWh.`, '', ordin(o.tip, zona)]);
     if (!complet) sus.unshift(['Distribuție', veche ? 'A crescut de la data facturii, diferit de la o zonă la alta. Pe factura aceasta nu am putut stabili zona.' : 'Crește cu 7% până la 13%, după zona ta. Pe factura aceasta nu am putut stabili zona.', '']);
     // plafonarea la curent s-a încheiat, deci reducerea de pe factura veche nu mai există
     const plaf = -rd2(r.R.filter(x => x.tip === 'limitare').reduce((a, x) => a + x.v, 0)), ascuns = r.R.some(x => x.tip === 'energie' && /oug/i.test(x.nume || ''));
     if (plaf > 0) sus.unshift(['Plafonarea s-a încheiat', 'Pe factura ta, statul limita prețul și scădea această sumă. Regula s-a oprit la 30 iunie 2025.', b(plaf)]);
-    // cât ar costa același consum în 2027, cu același preț al energiei
-    const scz = r.R.find(x => x.tip === 'estimat')?.v || 0, cuTva = r.bazaTva ?? r.faraTva, tarife = rd2(efectFact);
-    const nou = !complet || ascuns || !(cost > 0) || cuTva == null ? null : r.cota === 0.21 && !plaf ? rd2(cost + rd2(efectFact * 1.21)) : rd2((cuTva - scz + efectFact + Math.max(plaf, 0)) * 1.21 + (r.faraTva - cuTva));
-    const tvaPlus = nou == null ? null : rd2(nou - cost - tarife - Math.max(plaf, 0)), vechiTva = r.cota && r.cota !== 0.21 ? n0(r.cota * 100) : '';
+    // Nu calculăm un total: prețul energiei din 2027 nu este cunoscut.
+    const vechiTva = r.cota && r.cota !== 0.21 ? n0(r.cota * 100) : '', plus = efectFact + Math.max(plaf, 0);
     const propus = `S-a propus reducerea la 11% până în martie, dar la ${VERIFICAT} nu era adoptată.`;
-    sus.push(['TVA', vechiTva ? `Pe factura ta era ${vechiTva}%. Din 1 august 2025 este 21%. ${propus}` : `Procentul rămâne 21%. Suma crește doar pentru că se aplică la prețuri mai mari. ${propus}`, tvaPlus == null ? '' : b(tvaPlus)]);
+    sus.push(['TVA', vechiTva ? `Pe factura ta era ${vechiTva}%. Din 1 august 2025 este 21%, la toate costurile, inclusiv la energie. ${propus}` : `Procentul rămâne 21%. Suma de aici este TVA pentru toate tarifele schimbate, și cele care cresc, și cele care scad. ${propus}`, !vechiTva && complet && plus > 0 ? b(plus * 0.21) : '']);
     const nesigur = [];
-    if (poz.some(o => o.tip === 'energie')) nesigur.push(['Prețul energiei', ascuns ? 'Pe factura ta era plafonat prin lege. Plafonarea s-a încheiat, deci acum plătești prețul din contract, care poate fi mai mare.' : veche ? 'În calcul am păstrat prețul de pe factura ta. Între timp, contractul poate avea alt preț. Verifică o factură nouă.' : 'Îl stabilește furnizorul, nu statul. Dacă ai preț fix, nu se schimbă până la data din contract. Dacă ești în serviciul universal, citește notificarea primită: mai mulți furnizori au anunțat prețuri mai mari.', '']);
+    if (poz.some(o => o.tip === 'energie')) nesigur.push(['Prețul energiei', ascuns ? 'Pe factura ta era plafonat prin lege. Plafonarea s-a încheiat, deci acum plătești prețul din contract, care poate fi mai mare.' : veche ? 'Pe factura ta este cel de atunci. Între timp, contractul poate avea alt preț. Verifică o factură nouă.' : 'Îl stabilește furnizorul, nu statul. Dacă ai preț fix, nu se schimbă până la data din contract. Dacă ești în serviciul universal, citește notificarea primită: mai mulți furnizori au anunțat prețuri mai mari.', '']);
     if (poz.some(o => o.tip === 'certificate')) nesigur.push(['Certificate verzi', 'Ar trebui să rămână aproape la fel, circa 0,0755 lei/kWh.', '']);
     if (poz.some(o => o.tip === 'acciza')) nesigur.push(['Acciză', 'Nu avem încă valoarea nouă. Este sub 1 ban pe kWh, deci diferența ar trebui să fie mică.', '']);
     const LUNA = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'], cand = f.panaLa ? `${LUNA[+f.panaLa.slice(5, 7) - 1]} ${f.panaLa.slice(0, 4)}` : '';
-    const pasi = nou == null ? null : [[`${scz ? 'Consumul tău' : 'Factura ta'}${cand ? `, ${cand}` : ''}`, `${n(cost, 2)} lei`], plaf > 0 && ['Plafonarea s-a încheiat', b(plaf)], [`Tarife fixate de stat`, b(tarife)], [vechiTva ? `TVA de 21%, în loc de ${vechiTva}%` : 'TVA de 21%, la tarifele noi', b(tvaPlus)], ['În 2027, dacă prețul energiei rămâne la fel', `${n(nou, 2)} lei`]].filter(Boolean);
-    const en = poz.find(o => o.tip === 'energie' && o.p > 0);
-    anNou = { energie: en ? n(en.p) : '', medie: new Set(r.R.filter(x => x.tip === 'energie' && x.q > 0).map(x => x.p)).size > 1, ascuns, zece: `${n(q * 0.1 * 1.21, 2)} lei`, pasi, kwh: nou == null ? null : [n(cost / q, 2), n(nou / q, 2)], motive: [plaf > 0 || ascuns ? 's-a încheiat plafonarea prin care statul limita prețul' : '', efectFact > 0 ? 's-au scumpit tarifele fixate de stat' : '', vechiTva ? `TVA a crescut de la ${vechiTva}% la 21%` : ''].filter(Boolean), cand, doar2027: complet && efect > 0.004 ? `${n(efect * 1.21, 2)} lei` : '',
+    anNou = { motive: [plaf > 0 || ascuns ? 's-a încheiat plafonarea prin care statul limita prețul' : '', efectFact > 0 ? 's-au scumpit tarifele fixate de stat' : '', vechiTva ? `TVA a crescut de la ${vechiTva}% la 21%` : ''].filter(Boolean), cand,
       grupe: [g(veche ? 'S-a scumpit' : 'Crește', sus), g(veche ? 'S-a ieftinit' : 'Scade', jos), g('Rămâne la fel', fix), g('Depinde sau nu este sigur', nesigur)].filter(x => x.l.length), veche, consum: n0(q) };
   }
   return { mari: mari.filter(Boolean), grup, anNou,
