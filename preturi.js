@@ -1,4 +1,5 @@
 // „Ce plătești și de ce”: fiecare cost explicat, cine primește banii, ce vine din contract și ce se schimbă în 2027.
+import { pachet } from './servicii.js';
 import { TARIFE, tarifePentru } from './tarife.js';
 import { zi } from './reguli.js';
 
@@ -140,6 +141,7 @@ export function preturi(f, r) {
         if (lips.length && !xs[0].est) o.include += `. Probabil și ${lista(lips)}, pentru că nu ${lips.length > 1 ? 'apar' : 'apare'} separat pe factură`;
       }
     }
+    const sv = tip === 'serviciu' && pachet(xs[0].nume); if (sv) { o.nume = xs[0].nume; o.ce = sv.ce; o.include = sv.include; o.extra = sv.extra; o.link = sv.link; o.iesire = sv.iesire; }
     const cr = cotaRand(xs); if (tip !== 'regularizare' && cr) { const cu = Math.round(v * (1 + cr) * 100) / 100; o.cuTva = `${n(v, 2)} lei + TVA ${n0(cr * 100)}% (${n(cu - v, 2)} lei) = ${n(cu, 2)} lei`; }
     if (tip === 'limitare' && o.p < 0) { const a = n(-o.p); o.pret = `${a} lei/kWh mai puțin`; if (f.pcs) o.mc = `${n(-o.p * f.pcs, 2)} lei/m³ mai puțin`; o.calcul = `${n0(q)} kWh × ${a} lei${xs.length > 1 ? ', în medie' : ''}, scăzuți din factură`; }
     if (viitor && tip !== 'regularizare') {
@@ -210,6 +212,7 @@ export function detaliu(f, a) {
   if (a.tip === 'limitare' && fel === 'gaz' && f.panaLa < '2026-04-01') return GAZ_VECHI[1];
   if (a.tip === 'energie' && /oug/i.test(a.nume || '')) return OUG;
   if (a.tip === 'penalitati' && a.cota === 0) return CE[fel].penalitati[1] + ' La ele nu se aplică TVA.';
+  if (a.tip === 'serviciu' && pachet(a.nume)) return `${pachet(a.nume).ce} Vezi mai sus ce include.`;
   if (a.tip === 'serviciu' && fel === 'gaz') return 'Nu este gaz. Este un serviciu separat, cu preț fix, de exemplu pentru asistență sau verificări.';
   if (a.tip === 'gaz' && (f.compozitie || []).filter(c => c.tip !== 'total').length > 1) return `${d} Pe acest rând, prețul include și distribuția și transportul.`;
   return d + (/refactur/i.test(a.nume || '') ? ' „Refacturare” înseamnă, de obicei, că firma cumpără apa de la alt operator și îți trece mai departe costul.' : '');

@@ -4,6 +4,7 @@ import { citesteApa, analizeazaApa, EXPLICATII_APA, GRUPE_APA } from './apa.js';
 import { citesteGaz, analizeazaGaz, EXPLICATII_GAZ } from './gaz.js';
 import { citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
 import { preturi, detaliu } from './preturi.js';
+import { tipScris, tipFactura } from './tip.js';
 import { ACTUALIZAT } from './tarife.js';
 
 const $ = i => document.getElementById(i);
@@ -58,7 +59,7 @@ for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault(
 $('form').onsubmit = async e => {
   e.preventDefault(); if (!fisier) return;
   const b = $('genereaza'), al = ++rand; b.disabled = true; b.textContent = 'Citim factura…'; spune('');
-  try { const n = citesteOrice(await citestePdf(fisier)); if (al !== rand) return; verificaTip(n); porneste(n); }
+  try { const pg = await citestePdf(fisier), n = citesteOrice(pg); if (al !== rand) return; n.tipScris = tipScris(pg); if (n.tipScris?.est && !n.tipScris.reg && !n.citire) n.citire = 'estimat'; verificaTip(n); porneste(n); }
   catch (er) { if (al === rand) { $('rez').hidden = true; $('intro').hidden = false; spune(er instanceof Oprire ? er.message : 'Factura nu a putut fi citită. Verifică dacă este PDF-ul original de la furnizor.'); } if (!(er instanceof Oprire)) console.error(er.message); }
   finally { b.disabled = !fisier; b.textContent = 'Generează explicația'; }
 };
@@ -162,6 +163,9 @@ function arata() {
   const plin = r.totalLuna != null || r.R.length, ver = r.C.filter(c => c.stare === 'verifica'), ok = r.C.filter(c => c.stare === 'ok'), nu = r.C.filter(c => c.stare === 'nu');
   document.querySelectorAll('#rez > section').forEach(s => { s.hidden = s.id === 'datesec' ? !manual : !plin && manual; });
   $('ctx').textContent = [exemplu && 'Exemplu cu o factură inventată', f.furnizor && !exemplu && f.furnizor, f.numar && `factura ${f.numar}`, f.luna ? f.luna : f.deLa && f.panaLa && `${zi(f.deLa)} – ${zi(f.panaLa)}`, !f.deLa && f.emisa && `din ${zi(f.emisa)}`].filter(Boolean).join(' · ');
+  $('fel').textContent = eBloc(f) ? 'Întreținere bloc' : eGaz(f) ? 'Factură de gaze' : eApa(f) ? (f.randuri.some(a => a.tip === 'canalizare') ? 'Factură de apă și canalizare' : 'Factură de apă') : manual ? 'Curent electric, din cifrele tale' : 'Factură de curent electric';
+  const tip = manual ? null : tipFactura(f, r);
+  $('tip').hidden = !tip; $('tip').innerHTML = tip ? `<b>${esc(tip[0])}</b><span>${esc(tip[1])}</span>` : '';
   $('total').textContent = r.totalPlata != null ? lei(r.totalPlata) : 'Nu am găsit suma';
   const vechi = r.totalPlata != null && r.totalLuna != null ? Math.round((r.totalPlata - r.totalLuna) * 100) / 100 : 0;
   // bani plătiți în plus sau în avans, scăzuți acum
@@ -178,7 +182,7 @@ function arata() {
   if (P) {
     $('mari').innerHTML = P.mari.map(([a, b, c]) => `<div><span>${a}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
     const rn = o => `<li><div class="cap2"><h4>${esc(o.nume)}</h4><div class="pr"><b>${esc(o.suma)}</b>${o.cuTva ? '<span>fără TVA</span>' : ''}${o.proc ? `<span>${o.proc}</span>` : ''}</div></div><p>${esc(o.ce)}</p>`
-      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${esc(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.factura ? `<p class="mut sm">${esc(o.factura)}</p>` : ''}</li>`;
+      + `<dl class="det">${[['Include', o.include], ['Preț', [o.pret, o.mc].filter(Boolean).join(', adică ')], ['Calcul', o.calcul], ['Cu TVA', o.cuTva], ...(o.extra || []), ['Din 1 ianuarie 2027', o.nou]].filter(a => a[1]).map(([a, b]) => `<div${o.schimba && /2027/.test(a) ? ' class="sch"' : ''}><dt>${a}</dt><dd>${esc(b[0].toUpperCase() + b.slice(1))}</dd></div>`).join('')}</dl>${o.link ? `<p class="sm"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Detalii pe eon.ro</a> · <a href="${esc(o.iesire)}" target="_blank" rel="noopener noreferrer">Ieșire din contract</a></p>` : ''}${o.factura ? `<p class="mut sm">${esc(o.factura)}</p>` : ''}</li>`;
     $('grp').innerHTML = P.grup.map(([t, su, l, c]) => `<div class="${c}"><h3>${t}</h3><p class="mut">${su}</p><ul>${l.map(rn).join('')}</ul></div>`).join('');
     const A = P.anNou; $('an27').hidden = !A;
     $('ef').innerHTML = !A ? '' : `<h2>Ce se schimbă din 1 ianuarie 2027</h2><div class="ant${A.total ? '' : ' un'}"><div><p><b>Curentul se scumpește: plătești mai mult pentru fiecare kWh, chiar dacă folosești la fel de mult.</b> Cresc mai ales distribuția și transportul. ${A.veche ? 'Factura ta este mai veche, așa că mai jos comparăm prețurile din decembrie 2026 cu cele noi,' : 'Mai jos vezi diferența'} la consumul tău de ${A.consum} kWh.</p>${A.total ? `<p class="mut sm">Fără schimbări la prețul energiei, certificate verzi și acciză, unde valorile noi nu sunt sigure.${r.sold > 0 ? ' Sumele vechi nu sunt incluse.' : ''}${A.veche && A.nouLei ? ' Între data facturii și decembrie 2026 s-au mai schimbat prețuri, iar TVA este acum 21%. De aceea, diferența față de factura ta este alta.' : ''}</p>` : ''}</div>${A.total ? `<div class="cut"><p>${A.veche ? 'Față de decembrie 2026' : 'În total, pe factură'}</p><p class="tot">${esc(A.total)}</p><p class="mut">cu TVA</p>${A.nouLei ? `<p class="ar">${A.scazut ? 'Consumul din perioada aceasta ar fi costat' : 'Factura aceasta ar fi fost'} <b>${esc(A.nouLei)}</b>, în loc de <span>${esc(A.acumLei)}.</span></p>` : ''}</div>` : ''}</div>`
@@ -226,4 +230,4 @@ const nr2 = n => n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFr
 
 // ---------- copiere ----------
 async function copiaza(b, t) { const v = b.dataset.t ||= b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiat'; } catch { b.textContent = 'Nu s-a putut copia'; } setTimeout(() => { b.textContent = v; }, 2000); }
-$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));
+$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, $('tip').hidden ? '' : `${$('tip').firstChild.textContent}. ${$('tip').lastChild.textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));

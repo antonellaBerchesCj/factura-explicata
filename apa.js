@@ -139,9 +139,13 @@ export function citesteApa(pagini) {
       }
     });
     const un = per2.find(x => Math.abs(x.d - f.consum) < 0.01), s = per2.reduce((s, x) => s + x.d, 0);
-    if (un) { f.indexVechi = un.a; f.indexNou = un.b; if (!f.deLa) { const p = interval(un.r.t); if (p) [f.deLa, f.panaLa] = p; } }
+    if (un) { f.indexVechi = un.a; f.indexNou = un.b; const ct = fara(un.r.t).match(/\b(transmis|autocitire|citire|citit|estimat)\b/); if (ct && !f.citire && !/index/.test(un.r.k)) f.citire = /transmis|auto/.test(ct[1]) ? 'autocitit' : ct[1] === 'estimat' ? 'estimat' : 'citit'; if (!f.deLa) { const p = interval(un.r.t); if (p) [f.deLa, f.panaLa] = p; } }
     else if (per2.length > 1 && Math.abs(s - f.consum) < 0.01) { f.contoare = per2.map(x => [x.a, x.b]); delete f.indexVechi; delete f.indexNou; }
     else if (per2.length === 0 && f.indexNou === f.indexVechi) { delete f.indexVechi; delete f.indexNou; }
+  }
+  if (f.indexNou != null && !f.citire) {
+    const n = [f.indexVechi, f.indexNou], rc = L.find(r => { const x = numere(r.t).map(a => a[0].n); return n.every(v => x.includes(v)) && r.cel.some(c => /^(citire|citit|autocitire|autocitit|estimat|estimare)$/.test(fara(c.t))); });
+    if (rc) { const t = fara(rc.t); f.citire = /autocit/.test(t) ? 'autocitit' : /estim/.test(t) ? 'estimat' : 'citit'; }
   }
   if (L.some(r => /estimat|pausal/.test(r.k) && /consum|index|citire/.test(r.k) && r.t.length < 90)) f.citire = 'estimat';
   return f;
