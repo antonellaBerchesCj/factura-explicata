@@ -1,6 +1,6 @@
 # Factura pe înțelesul tău
 
-Aplicație web gratuită care explică factura de energie electrică în cuvinte simple. Încarci PDF-ul, apeși „Generează explicația” și afli pentru ce plătești și ce merită verificat.
+Aplicație web gratuită care explică facturile de curent, gaze și apă și nota de plată de la bloc în cuvinte simple. Încarci PDF-ul, apeși „Generează explicația” și afli pentru ce plătești și ce merită verificat.
 
 - **Factura rămâne la tine.** PDF-ul este citit direct în browser. Nu este trimis și nu este păstrat nicăieri.
 - **Fără AI.** Cifrele sunt citite și verificate cu reguli fixe, pe care le poți vedea în cod.
@@ -11,20 +11,20 @@ Aplicație web gratuită care explică factura de energie electrică în cuvinte
 ## Ce primești
 
 - cât ai de plată și cât din sumă vine din facturi mai vechi
-- pe ce se duc banii: energie, rețea, contribuții și TVA
-- calculul refăcut rând cu rând, cu explicații
+- pe ce se duc banii: energie sau apă, rețea, contribuții, servicii și TVA
+- calculul refăcut rând cu rând, cu explicația fiecărui rând
 - lista lucrurilor care merită verificate
-- un mesaj gata scris pentru furnizor
-- comparația cu o factură mai veche: cât vine din consum și cât din preț
+- fiecare cost explicat: ce este, ce include, cum s-a calculat și ce se schimbă de la 1 ianuarie 2027
+- la curent, ce crește, ce scade și ce rămâne la fel din 1 ianuarie 2027, cu diferența în lei la consumul tău și cât ar fi fost factura cu prețurile noi
+- ce preț vine din contract și ce este fixat de stat
 
 ## Cum o folosești
 
 1. Descarcă factura PDF din e-mail sau din contul tău de client.
 2. Alege fișierul și apasă „Generează explicația”.
-3. Compară cifrele citite cu factura. Dacă una e greșită, corecteaz-o în pagină și calculul se reface.
-4. Opțional, completează prețul din contract, consumul de anul trecut sau indexul de pe contor.
+3. Compară totalul și consumul cu factura.
 
-Nu ai PDF-ul? Apasă „Nu am PDF, scriu cifrele”. Vrei doar să vezi cum arată? Apasă „Vezi un exemplu”.
+Nu ai PDF-ul? La curent, apasă „Nu am PDF, scriu cifrele”. Vrei doar să vezi cum arată? Apasă „Vezi un exemplu”.
 
 ## Ce verifică
 
@@ -36,8 +36,13 @@ Nu ai PDF-ul? Apasă „Nu am PDF, scriu cifrele”. Vrei doar să vezi cum arat
 | Contor | Diferența dintre indexuri este egală cu consumul facturat? |
 | Citire estimată | Consumul a fost citit sau doar estimat? |
 | Consum | Este mult mai mare decât anul trecut? |
-| Contract | Prețul de pe factură este cel din contract? |
-| Tarife reglementate | Corespund valorilor din `tarife.js`? |
+| Tarife reglementate (curent) | Corespund valorilor din `tarife.js`? |
+| Reducerea prin lege (gaze) | Cât scade factura prin OUG 12/2026 și acoperă reducerea tot consumul? |
+| Metri cubi în kWh (gaze) | Consumul a fost transformat corect? |
+| Servicii suplimentare (gaze) | Plătești și altceva în afară de gaz? |
+| Contoare, persoane, cotă-parte (bloc) | Cum s-a împărțit fiecare cost și se potrivește calculul? |
+| Cota de TVA (apă) | Serviciile legate de apă au altă cotă decât apa? |
+| Regularizare (curent) | Aceiași kWh au fost scăzuți la prețul vechi și recalculați la cel final? |
 | Rânduri repetate | Aceeași taxă apare de două ori? |
 | Total de plată | Există sume vechi sau diferențe neexplicate? |
 
@@ -73,9 +78,13 @@ GitHub Pages ignoră `_headers`. Aplicația funcționează la fel și tot nu tri
 
 ```text
 index.html      pagina și stilurile
-aplicatie.js    interfața: încărcare, afișare, corectarea cifrelor
+aplicatie.js    interfața: încărcare și afișare
 cititor.js      găsește cifrele în textul din PDF
-reguli.js       calcule, verificări și explicații
+reguli.js       calcule, verificări și explicații pentru curent
+apa.js          citirea și verificarea facturilor de apă
+gaz.js          citirea și verificarea facturilor de gaze
+bloc.js         notele de plată de la asociația de proprietari
+preturi.js      explicațiile pentru fiecare cost și schimbările din 2027
 tarife.js       tarife reglementate și cote de TVA
 exemplu.js      factură inventată, pentru „Vezi un exemplu”
 LICENSE         licența MIT
@@ -100,20 +109,24 @@ Valorile sunt în lei/kWh, fără TVA. Când apare un ordin nou:
    ```
 
 3. Păstrează liniile vechi, pentru că oamenii pot verifica și facturi mai vechi.
-4. Schimbă data din `ACTUALIZAT`.
+4. Schimbă data din `ACTUALIZAT`. Textele despre 2027 și data lor (`VERIFICAT`) sunt în `preturi.js`.
 
-Marcajul `est: true` înseamnă estimare. Valoarea este folosită când cifrele sunt introduse manual, dar nu la verificarea tarifelor. Pentru 2027 sunt încă estimate serviciul de sistem, certificatele verzi și acciza.
+Marcajul `est: true` înseamnă estimare. Valoarea este folosită când cifrele sunt introduse manual, dar nu la verificarea tarifelor. Pentru 2027 sunt încă estimate certificatele verzi și acciza.
 
 ## Limite
 
 - Nu citește poze, PDF-uri scanate sau PDF-uri cu parolă.
 - Acceptă fișiere de cel mult 20 MB și citește primele 20 de pagini.
-- Nu verifică facturi de gaze și nici compensarea energiei la prosumatori.
-- Tarifele de distribuție pot fi comparate doar pentru 2026 și 2027.
-- A fost testată pe PDF-uri create după structura unor facturi PPC, Electrica și Hidroelectrica, nu pe documentele originale. La alți furnizori pot lipsi cifre.
+- La apă nu compară prețul cu o listă, pentru că tarifele diferă de la o localitate la alta.
+- La gaze nu compară tarifele cu o listă ANRE. Verifică doar calculele de pe factură. Data până la care se aplică OUG 12/2026 este scrisă în `gaz.js`.
+- La bloc citește notele de plată în formatul E-BLOC. A fost testată pe una reală și una inventată. Nu vede facturile primite de asociație.
+- Nu verifică compensarea energiei la prosumatori.
+- Tarifele de distribuție pot fi comparate doar pentru 2025, 2026 și 2027.
+- La gaze a fost testată pe facturi reale E.ON, Premier Energy și ENGIE. La apă, pe o singură factură reală.
+- La curent a fost testată pe facturi reale de la Enel (2023), PPC (2024), E.ON (2023), ENGIE (2025) și Premier Energy (2025) și pe o regularizare Electrica. În rest, pe PDF-uri create după structura unor facturi Electrica și Hidroelectrica. La alți furnizori pot lipsi cifre.
 - Nu poate ști dacă un contor măsoară corect, dacă o plată a fost înregistrată sau dacă factura este autentică.
 
-Aplicația oferă informații, nu consultanță juridică. Pentru neclarități, scrie întâi furnizorului. Dacă răspunsul nu te mulțumește, poți depune o petiție la [ANRE](https://spv.anre.ro/depune-petitie).
+Aplicația oferă informații, nu consultanță juridică. Pentru neclarități, scrie întâi furnizorului. Dacă răspunsul nu te mulțumește, poți depune o petiție la [ANRE](https://spv.anre.ro/depune-petitie) pentru curent și gaze sau la [ANRSC](https://www.anrsc.ro) pentru apă. Pentru întreținere, contestă lista în scris la asociație, în cel mult 10 zile de la afișare (Legea 196/2018).
 
 ## Ai găsit o greșeală?
 
