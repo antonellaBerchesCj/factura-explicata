@@ -122,7 +122,7 @@ export function preturi(f, r) {
     } else {
       const d = dic[tip] || COMUNE.altceva; [o.nume, o.ce, o.cine] = d;
       if (tip === 'serviciu' && fel === 'gaz') { o.nume = xs[0].nume; o.ce = 'Nu este gaz. Este un serviciu separat, cu preț fix, de exemplu pentru asistență sau verificări. Vezi în contract ce include și dacă îl mai vrei.'; }
-      if (tip === 'limitare' && fel === 'gaz' && f.panaLa < '2026-04-01') [o.nume, o.ce] = GAZ_VECHI;
+      if (tip === 'limitare' && fel === 'gaz') { if (f.panaLa < '2026-04-01') [o.nume, o.ce] = GAZ_VECHI; o.extra = legeGaz(f.panaLa); }
       if (tip === 'energie' && /oug/i.test(xs[0].nume || '')) o.ce = OUG;
       if (/refactur/i.test(xs[0].nume || '')) o.ce += ' „Refacturare” înseamnă, de obicei, că firma cumpără apa de la alt operator și îți trece mai departe costul.';
       if (peUm) {
@@ -202,6 +202,15 @@ export function preturi(f, r) {
     nota: `Sumele de la fiecare cost sunt fără TVA. TVA apare separat, la final.${viitor && fel === 'gaz' ? ` La gaze nu era anunțată o scumpire generală de la 1 ianuarie, la ${VERIFICAT}.` : ''}` };
 }
 
+// Legile care au limitat prețul gazelor pentru casnici, după perioada facturii.
+const legeGaz = d => !d ? undefined : d >= '2026-04-01' ? [
+  ['Legea', 'OUG 12/2026, pentru gazul consumat între 1 aprilie 2026 și 31 martie 2027. A înlocuit OUG 6/2025.'],
+  ['Prețul legal', 'Nu este o sumă fixă. Furnizorul adună cumpărarea gazului, costul lui de furnizare, distribuția, transportul și taxele. Tu plătești acest preț doar dacă este mai mic decât cel din contract.'],
+  ['Ce faci tu', 'Nimic. Reducerea se aplică automat, fără cerere.'],
+] : [
+  ['Legea', d >= '2025-04-01' ? 'OUG 6/2025, pentru gazul consumat între 1 aprilie 2025 și 31 martie 2026.' : 'OUG 27/2022, cu modificările de după. Din 1 aprilie 2025 a fost înlocuită de OUG 6/2025.'],
+  ['Prețul legal', 'Cel mult 0,31 lei/kWh, cu TVA, pentru casnici.'],
+];
 const GAZ_VECHI = ['Plafonare prin lege', 'Statul a limitat prețul gazelor pentru casnici. Aici se scade diferența dintre prețul din contract și prețul plafonat, deci suma este în favoarea ta.'];
 const OUG = 'Curentul pe care l-ai folosit în casă. Prețul de pe rândul acesta a fost plafonat prin lege (OUG 27/2022), deci poate fi mai mic decât cel din contract. Plafonarea s-a încheiat la 30 iunie 2025.';
 
