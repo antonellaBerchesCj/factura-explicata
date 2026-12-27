@@ -1,7 +1,7 @@
 // Tarife reglementate, în lei/kWh, fără TVA. Se actualizează când ANRE publică ordine noi.
 // est: true = estimare; aplicația o folosește la calcul, dar nu semnalează diferențe față de ea.
 // v poate fi o listă, când în aceeași perioadă au circulat mai multe valori.
-export const ACTUALIZAT = '26 decembrie 2026';
+export const ACTUALIZAT = '27 decembrie 2026';
 export const ZONE = {
   delgaz: 'Delgaz Grid (Moldova)',
   deer: 'Distribuție Energie Electrică România (Transilvania, Muntenia Nord)',

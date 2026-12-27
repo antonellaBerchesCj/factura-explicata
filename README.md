@@ -2,7 +2,7 @@
 
 Aplicație web gratuită care explică pe înțelesul tuturor facturile de curent, gaze și apă și nota de plată de la bloc. Încarci PDF-ul și afli pentru ce plătești, cum s-a calculat și ce merită verificat.
 
-- **Datele personale rămân la tine.** Factura este citită doar pe dispozitivul tău. Numele, adresa și codul de client nu sunt trimise, salvate sau folosite de nimeni.
+- **Datele personale rămân la tine.** Factura este citită doar pe dispozitivul tău. Numele, adresa și codul de client nu sunt trimise, salvate sau folosite de nimeni. Site-ul numără doar vizitele, cu Cloudflare Web Analytics, fără cookie-uri.
 - **Fără AI.** Raportul este făcut numai cu reguli și calcule fixe.
 - **Fără cont și fără reclame.**
 

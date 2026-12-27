@@ -3,7 +3,7 @@ import { pachet } from './servicii.js';
 import { TARIFE, tarifePentru } from './tarife.js';
 import { zi } from './reguli.js';
 
-export const VERIFICAT = '26 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
+export const VERIFICAT = '27 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
 const ORD = { distributie: { deer: '74/2026', oltenia: '75/2026', delgaz: '76/2026', rer: '77/2026' }, transport: '78/2026', introducere: '78/2026', sistem: '60/2026', cogenerare: '72/2026', cfd: '80/2026' };
 const ordin = (tip, zona) => { const o = tip === 'distributie' ? ORD.distributie[zona] : ORD[tip]; return o ? `Ordinul ANRE ${o}` : ''; };
 const AN = ['2027-01-01', '2027-01-31'];
