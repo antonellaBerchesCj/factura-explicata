@@ -266,7 +266,7 @@ export function citeste(pagini) {
   const bz = una(/bazadeimpozitare|bazaimpozabila/, bani);
   const tv = una(/^\d{0,2}(valoare|total|din)?tva(\d\d|lei|$|\D)/, bani, /faratva|cutva|bazade/).concat(una(/valoaretva|totaltva/, bani, /faratva|cutva|cantitate|bazade/));
   const tl = una(/valoare(a)?factur(a|ii)curent|totalfacturacurenta|totaldeplatafacturacurenta|totalfacturacutva|facturacurentainvaloarede|^facturacurentacutva/, bani, /loc(ul)?(de)?consum|curentaloc/);
-  const sd = una(/soldladata|sold(ul)?(anterior|restant|precedent|vechi)|facturirestante|facturineachitate|sumerestante/, bani, /nuaveti|facturicurente|soldtotal/);
+  const sd = una(/soldladata|soldcontcontract|sold(ul)?(anterior|restant|precedent|vechi)|facturirestante|facturineachitate|sumerestante/, bani, /nuaveti|facturicurente|soldtotal/);
   const tp = una(/totaldeplata/, bani, /facturacurenta|curentaloc|codde/);
   f.faraTva = fTva[0] ?? bz[0]; f.bazaTva = bz[0] ?? fTva[0];
   f.tva = tv.find(x => f.bazaTva && [0.21, 0.19].some(c => Math.abs(x - f.bazaTva * c) < 0.06)) ?? tv[0];

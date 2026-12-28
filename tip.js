@@ -52,6 +52,8 @@ export function regim(pagini, f) {
     const et = ETICHETA.test(t) && !/clientilor|clienti\b|temei|conditii/.test(t), val = et ? t.slice(t.indexOf(':') + 1) : '';
     const inainte = j > 0 && ETICHETA.test(fara(r.cel[j - 1].t).trim());
     if (/serviciu(l)? universal/.test(val) || (et && /\bSU\b/.test(c.t.slice(c.t.indexOf(':') + 1))) || (DOAR_SU.test(t) && (inainte || !sus))) da = true;
+    // Hidroelectrica: „Ofertă client casnic: Viitor Hidro” este numele unei oferte din piață
+    if (/^oferta client casnic/.test(t) && et && /\p{L}{3}/u.test(val) && !/serviciu(l)? universal|ultima instanta/.test(val)) nu = true;
     if (/concurential|tarif negociat/.test(val) || (DOAR_PC.test(t) && (inainte || !sus))) nu = true;
   }));
   return da === nu ? null : da ? 'da' : 'nu';

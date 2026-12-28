@@ -1,6 +1,6 @@
 // „Ce plătești și de ce”: fiecare cost explicat, cine primește banii, ce vine din contract și ce se schimbă în 2027.
 import { pachet } from './servicii.js';
-import { TARIFE, tarifePentru } from './tarife.js';
+import { TARIFE, ZONE, tarifePentru } from './tarife.js';
 import { zi } from './reguli.js';
 
 export const VERIFICAT = '28 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
@@ -176,13 +176,14 @@ export function preturi(f, r) {
     ['Corecții și alte sume', 'Nu apar pe fiecare factură.', ia(o => ALTELE.includes(o.tip)), ''],
     ['Taxa de la final', 'Se adaugă peste toate costurile de mai sus.', ia(o => o.tip === 'tva'), ''],
   ].filter(g => g[2].length);
+  const faraT = x => (r.cota && !r.scutit ? `${n(x / (1 + r.cota), 2)} lei fără TVA` : '');
   const mari = f.doarRegularizare ? [
     ['Consum nou', '0 kWh', 'Aici nu plătești curent consumat.'], ['Factura aceasta', `${n(r.totalLuna, 2)} lei`, `corecție pentru ${zi(f.deLa)} – ${zi(f.panaLa)}, cu TVA`], r.sold > 0 ? ['Facturi mai vechi', `${n(r.sold, 2)} lei`, 'De verificat dacă sunt plătite.'] : null]
     : q > 0 ? [
       ['Ai consumat', fel === 'gaz' && f.mc ? `${n0(f.mc)} m³` : `${n0(q)} ${um}`, fel === 'gaz' && f.mc ? 'Atât arată contorul.' : fel === 'apa' ? '1 m³ = 1.000 de litri.' : '1 kWh = un aparat de 1.000 W pornit o oră.'],
       fel === 'gaz' && f.mc ? ['Adică', `${n0(q)} kWh`, 'Energia din gaz. Pe aceasta o plătești.'] : null,
-      tot && fel === 'gaz' && f.pcs ? ['1 m³ te costă', `${n(tot * f.pcs, 2)} lei`, 'cu TVA'] : null,
-      tot ? [`1 ${um} te costă`, `${n(tot, 2)} lei`, fel === 'gaz' ? 'cu TVA' : 'cu toate costurile și TVA'] : null] : [];
+      tot && fel === 'gaz' && f.pcs ? ['1 m³ te costă', `${n(tot * f.pcs, 2)} lei`, 'cu TVA', faraT(tot * f.pcs)] : null,
+      tot ? [`1 ${um} te costă`, `${n(tot, 2)} lei`, fel === 'gaz' ? 'cu TVA' : 'cu toate costurile și TVA', faraT(tot)] : null] : [];
   // la curent: ce crește, ce scade și ce rămâne din 1 ianuarie 2027
   let anNou = null;
   const inclusa = !are.has('distributie'); // rețeaua este inclusă în prețul energiei
@@ -211,7 +212,7 @@ export function preturi(f, r) {
     if (poz.some(o => o.tip === 'acciza')) nesigur.push(['Acciză', 'Ar trebui să rămână ca în 2026, adică 0,00768 lei/kWh, după OUG 54/2026. Nu am găsit încă lista oficială a Ministerului Finanțelor.', '']);
     const LUNA = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'], cand = f.panaLa ? `${LUNA[+f.panaLa.slice(5, 7) - 1]} ${f.panaLa.slice(0, 4)}` : '';
     anNou = { motive: [plaf > 0 || ascuns ? 's-a încheiat plafonarea prin care statul limita prețul' : '', efectFact > 0 ? 's-au scumpit tarifele fixate de stat' : '', vechiTva ? `TVA a crescut de la ${vechiTva}% la 21%` : ''].filter(Boolean), cand,
-      grupe: [g(veche ? 'S-a scumpit' : 'Crește', sus), g(veche ? 'S-a ieftinit' : 'Scade', jos), g('Rămâne la fel', fix), g('Depinde sau nu este sigur', nesigur)].filter(x => x.l.length), veche, consum: n0(q), pers, zona: complet, abonament: are.has('abonament') };
+      grupe: [g(veche ? 'S-a scumpit' : 'Crește', sus), g(veche ? 'S-a ieftinit' : 'Scade', jos), g('Rămâne la fel', fix), g('Depinde sau nu este sigur', nesigur)].filter(x => x.l.length), veche, consum: n0(q), pers, zona: complet, numeZona: complet ? ZONE[zona] : '', abonament: are.has('abonament') };
   }
   return { mari: mari.filter(Boolean), grup, anNou,
     nota: `Sumele de la fiecare cost sunt fără TVA. TVA apare separat, la final.${viitor && fel === 'gaz' ? ` La gaze nu era anunțată o scumpire generală de la 1 ianuarie, la ${VERIFICAT}.` : ''}` };
@@ -224,14 +225,25 @@ function personal27(f, r, zona, are, complet) {
   const TG = t27('introducere'), TG26 = tarifePentru('introducere', '2026-12-01', '2026-12-31')[0].v[0], pret = mod === 'energie' && cuTG ? f.meu27.pret - TG26 : f.meu27.pret;
   const reg = complet ? TG + ['distributie', 'transport', 'sistem', 'certificate', 'cogenerare', 'cfd', 'acciza'].reduce((s, t) => s + t27(t), 0) : null;
   if (mod === 'energie' && reg == null) return null;
-  const fin = mod === 'energie' ? (pret + reg) * (1 + TVA27) : pret, fara = mod === 'energie' ? pret : reg != null ? fin / (1 + TVA27) - reg : null;
+  // Un preț final primit înainte de aprobarea tarifelor din 2027 le conține pe cele din 2026. Le schimbăm cu cele noi.
+  const reg26 = complet ? ['introducere', 'distributie', 'transport', 'sistem', 'certificate', 'cogenerare', 'cfd', 'acciza'].reduce((s, t) => s + tarifePentru(t, '2026-12-01', '2026-12-31', zona)[0].v[0], 0) : null, vechi = mod === 'final' && f.meu27.vechi && reg != null;
+  const fin = mod === 'energie' ? (pret + reg) * (1 + TVA27) : vechi ? pret + (reg - reg26) * (1 + TVA27) : pret, fara = mod === 'energie' ? pret : reg != null ? fin / (1 + TVA27) - reg : null;
   // dacă factura nu arată TG separat, el este în prețul energiei, deci comparăm cu tot cu TG
   const energie = fara == null ? null : Math.round((fara + (are.has('introducere') ? 0 : TG)) * 1e5) / 1e5;
   const luni = f.deLa && f.panaLa ? Math.max(1, Math.round(((Date.parse(f.panaLa) - Date.parse(f.deLa)) / 864e5 + 1) / 30.4)) : 1, total = rot2(q * fin + ab * luni);
   // costul de acum, fără servicii separate și corecții, ca să comparăm același lucru
   const alt = r.R.filter(x => x.tip === 'serviciu' || (ALTELE.includes(x.tip) && x.tip !== 'estimat')), poate = r.pF > 0 && r.cota != null && !f.facturatAnterior;
   const acum = poate ? rot2(r.pF * q - alt.reduce((s, x) => s + x.v, 0) * (1 + r.cota)) : null;
-  return { mod, pret, ab, luni, fin, energie: energie > 0.05 ? energie : null, total, acum: acum > 0 ? acum : null, faraAltele: alt.length > 0 };
+  // Prețul pe kWh, pe bucăți: acum și în 2027, fără TVA
+  let parti = null;
+  if (energie > 0.05) {
+    const RETEA = ['distributie', 'transport', 'sistem'], TAXE = ['certificate', 'cogenerare', 'cfd', 'acciza'], tg = are.has('introducere'), pe = T => r.R.filter(x => T.includes(x.tip)).reduce((s, x) => s + x.v, 0) / q, s27 = T => T.reduce((s, t) => s + t27(t), 0);
+    const A = [pe(['energie', 'limitare']), pe([...RETEA, 'introducere']), pe(TAXE), pe(['abonament'])], N = [energie, s27(RETEA) + (tg ? TG : 0), s27(TAXE), ab * luni / (1 + TVA27) / q], sa = A.reduce((s, x) => s + x, 0), sn = N.reduce((s, x) => s + x, 0);
+    // coloana „acum” apare doar dacă bucățile dau exact prețul de pe factură
+    const bun = acum > 0 && Math.abs(sa * (1 + r.cota) * q - acum) < 0.02 * acum;
+    parti = { tg, acum: bun ? [...A, sa, sa * r.cota, sa * (1 + r.cota)] : null, nou: [...N, sn, sn * TVA27, sn * (1 + TVA27)] };
+  }
+  return { mod, vechi, pret, ab, luni, parti, fin: total / q, energie: energie > 0.05 ? energie : null, total, acum: acum > 0 ? acum : null, faraAltele: alt.length > 0 };
 }
 
 // Legile care au limitat prețul gazelor pentru casnici, după perioada facturii.
