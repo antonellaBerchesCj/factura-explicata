@@ -66,9 +66,7 @@ $('form').onsubmit = async e => {
   catch (er) { if (al === rand) { $('rez').hidden = true; $('intro').hidden = false; spune(er instanceof Oprire ? er.message : 'Factura nu a putut fi citită. Verifică dacă este PDF-ul original de la furnizor.'); } if (!(er instanceof Oprire)) console.error(er.message); }
   finally { b.disabled = !fisier; b.textContent = 'Generează explicația'; }
 };
-const arataExemplu = (care, text) => async () => { rand++; const p = (await import('./exemplu.js'))[care]; spune(''); const n = citeste(p); n.tipScris = tipScris(p); n.universal = regim(p, n); porneste(n, { exemplu: text }); };
-$('exemplu').onclick = arataExemplu('EXEMPLU', 'Exemplu cu o factură inventată');
-$('exemplusu').onclick = arataExemplu('EXEMPLU_SU', 'Exemplu cu o factură reală, fără date personale · Electrica Furnizare');
+$('exemplu').onclick = async () => { rand++; const { EXEMPLU: p } = await import('./exemplu.js'); spune(''); const n = citeste(p); n.tipScris = tipScris(p); n.universal = regim(p, n); porneste(n, { exemplu: 'Exemplu cu o factură reală, fără date personale · Electrica Furnizare' }); };
 $('manual').onclick = () => { rand++; spune(''); porneste({ randuri: [] }, { manual: true }); };
 function ajutor() {
   const ap = eApa(f), ga = eGaz(f), bl = eBloc(f);

@@ -1,4 +1,4 @@
-// Abonamentele de asistență E.ON ServExpress. Sursa: eon.ro, verificat la 26 decembrie 2026.
+// Abonamentele de asistență E.ON ServExpress. Sursa: eon.ro, verificat la 28 decembrie 2026.
 import { cheie } from './cititor.js';
 
 const PAG = 'https://www.eon.ro/servicii-asistenta';

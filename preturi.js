@@ -3,7 +3,7 @@ import { pachet } from './servicii.js';
 import { TARIFE, tarifePentru } from './tarife.js';
 import { zi } from './reguli.js';
 
-export const VERIFICAT = '27 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
+export const VERIFICAT = '28 decembrie 2026'; // data la care au fost verificate informațiile despre 2027
 const ORD = { distributie: { deer: '74/2026', oltenia: '75/2026', delgaz: '76/2026', rer: '77/2026' }, transport: '78/2026', introducere: '78/2026', sistem: '60/2026', cogenerare: '72/2026', cfd: '80/2026' };
 const ordin = (tip, zona) => { const o = tip === 'distributie' ? ORD.distributie[zona] : ORD[tip]; return o ? `Ordinul ANRE ${o}` : ''; };
 const AN = ['2027-01-01', '2027-01-31'];
@@ -151,7 +151,7 @@ export function preturi(f, r) {
       else if (tip === 'limitare' && fel === 'curent') o.nou = 'nu se mai aplică. Plafonarea la curent s-a încheiat la 30 iunie 2025.';
       else if (tip === 'energie' || tip === 'gaz') o.nou = 'depinde de contract. Dacă prețul e fix, rămâne până la data scrisă acolo.';
       else if (['abonament', 'serviciu'].includes(tip)) o.nou = 'depinde de contract.';
-      else if (tip === 'acciza') o.nou = 'nu avem încă valoarea nouă. Diferența ar trebui să fie mică.';
+      else if (tip === 'acciza') o.nou = 'ar trebui să rămână ca în 2026, după OUG 54/2026. Nu am găsit încă lista oficială.';
       else if (tip === 'limitare' && f.panaLa < '2026-04-01') o.nou = 'regula de atunci s-a încheiat la 31 martie 2026. Acum se aplică alta, până la 31 martie 2027.';
       else if (tip === 'limitare') o.nou = 'rămâne, până la 31 martie 2027. După aceea, prețul poate crește.';
       else if (fel === 'gaz' && ['distributie', 'transport', 'inmagazinare'].includes(tip)) o.nou = 'nicio schimbare anunțată.';
@@ -201,7 +201,7 @@ export function preturi(f, r) {
     const nesigur = [];
     if (poz.some(o => o.tip === 'energie')) nesigur.push(['Prețul energiei', ascuns ? 'Pe factura ta era plafonat prin lege. Plafonarea s-a încheiat, deci acum plătești prețul din contract, care poate fi mai mare.' : veche ? 'Pe factura ta este cel de atunci. Între timp, contractul poate avea alt preț. Verifică o factură nouă.' : 'Îl stabilește furnizorul, nu statul. Dacă ai preț fix, nu se schimbă până la data din contract.' + (f.universal === 'nu' ? '' : `${f.universal === 'da' ? ' Tu ești' : ' Dacă ești'} în serviciul universal, ${f.universal === 'da' ? 'deci ' : ''}citește notificarea primită: mai mulți furnizori au anunțat prețuri mai mari.`), '']);
     if (poz.some(o => o.tip === 'certificate')) nesigur.push(['Certificate verzi', 'Ar trebui să rămână aproape la fel, circa 0,0755 lei/kWh.', '']);
-    if (poz.some(o => o.tip === 'acciza')) nesigur.push(['Acciză', 'Nu avem încă valoarea nouă. Este sub 1 ban pe kWh, deci diferența ar trebui să fie mică.', '']);
+    if (poz.some(o => o.tip === 'acciza')) nesigur.push(['Acciză', 'Ar trebui să rămână ca în 2026, adică 0,00768 lei/kWh, după OUG 54/2026. Nu am găsit încă lista oficială a Ministerului Finanțelor.', '']);
     const LUNA = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'], cand = f.panaLa ? `${LUNA[+f.panaLa.slice(5, 7) - 1]} ${f.panaLa.slice(0, 4)}` : '';
     anNou = { motive: [plaf > 0 || ascuns ? 's-a încheiat plafonarea prin care statul limita prețul' : '', efectFact > 0 ? 's-au scumpit tarifele fixate de stat' : '', vechiTva ? `TVA a crescut de la ${vechiTva}% la 21%` : ''].filter(Boolean), cand,
       grupe: [g(veche ? 'S-a scumpit' : 'Crește', sus), g(veche ? 'S-a ieftinit' : 'Scade', jos), g('Rămâne la fel', fix), g('Depinde sau nu este sigur', nesigur)].filter(x => x.l.length), veche, consum: n0(q) };
