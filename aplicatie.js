@@ -66,14 +66,16 @@ $('form').onsubmit = async e => {
   catch (er) { if (al === rand) { $('rez').hidden = true; $('intro').hidden = false; spune(er instanceof Oprire ? er.message : 'Factura nu a putut fi citită. Verifică dacă este PDF-ul original de la furnizor.'); } if (!(er instanceof Oprire)) console.error(er.message); }
   finally { b.disabled = !fisier; b.textContent = 'Generează explicația'; }
 };
-$('exemplu').onclick = async () => { rand++; const { EXEMPLU } = await import('./exemplu.js'); spune(''); const n = citeste(EXEMPLU); n.universal = regim(EXEMPLU, n); porneste(n, { exemplu: true }); };
+const arataExemplu = (care, text) => async () => { rand++; const p = (await import('./exemplu.js'))[care]; spune(''); const n = citeste(p); n.tipScris = tipScris(p); n.universal = regim(p, n); porneste(n, { exemplu: text }); };
+$('exemplu').onclick = arataExemplu('EXEMPLU', 'Exemplu cu o factură inventată');
+$('exemplusu').onclick = arataExemplu('EXEMPLU_SU', 'Exemplu cu o factură reală, fără date personale · Electrica Furnizare');
 $('manual').onclick = () => { rand++; spune(''); porneste({ randuri: [] }, { manual: true }); };
 function ajutor() {
   const ap = eApa(f), ga = eGaz(f), bl = eBloc(f);
   $('ajutorCurent').hidden = ap || ga || bl; $('ajutorBloc').hidden = !bl; $('tpret').textContent = bl ? 'Lei' : 'Lei, fără TVA'; $('ajutorApa').hidden = !ap; $('ajutorGaz').hidden = !ga;
 }
 function porneste(n, o = {}) {
-  f = n; exemplu = !!o.exemplu; manual = !!o.manual; extra = {};
+  f = n; exemplu = o.exemplu || false; manual = !!o.manual; extra = {};
   ajutor();
   if (manual) campuri(); else $('campuri').textContent = '';
   arata(); $('rez').hidden = false; $('intro').hidden = true;
@@ -159,7 +161,7 @@ function arata() {
   if (manual) r = verificaManual(f, r);
   const plin = r.totalLuna != null || r.R.length, ver = r.C.filter(c => c.stare === 'verifica'), ok = r.C.filter(c => c.stare === 'ok'), nu = r.C.filter(c => c.stare === 'nu');
   document.querySelectorAll('#rez > section').forEach(s => { s.hidden = s.id === 'datesec' ? !manual : !plin && manual; });
-  $('ctx').textContent = [exemplu && 'Exemplu cu o factură inventată', f.furnizor && !exemplu && f.furnizor, f.numar && `factura ${f.numar}`, f.luna ? f.luna : f.deLa && f.panaLa && `${zi(f.deLa)} – ${zi(f.panaLa)}`, !f.deLa && f.emisa && `din ${zi(f.emisa)}`].filter(Boolean).join(' · ');
+  $('ctx').textContent = [exemplu, f.furnizor && !exemplu && f.furnizor, f.numar && `factura ${f.numar}`, f.luna ? f.luna : f.deLa && f.panaLa && `${zi(f.deLa)} – ${zi(f.panaLa)}`, !f.deLa && f.emisa && `din ${zi(f.emisa)}`].filter(Boolean).join(' · ');
   $('fel').textContent = eBloc(f) ? 'Întreținere bloc' : eGaz(f) ? 'Factură de gaze' : eApa(f) ? (f.randuri.some(a => a.tip === 'canalizare') ? 'Factură de apă și canalizare' : 'Factură de apă') : 'Factură de curent electric';
   if (manual) $('fel').textContent += ', din cifrele tale';
   const tip = manual ? null : tipFactura(f, r);
