@@ -237,13 +237,20 @@ function cresteri(P, d, bani, p, A) {
     + `<p><b>Prețul final</b> ${mic(tot) ? 'rămâne aproape la fel' : `${sens(tot)} cu circa ${bani(tot)} pe kWh, cu TVA`}.${mic(tot) || Math.abs(p.total - p.acum) < 0.5 ? '' : ` La ${A.consum} kWh, înseamnă circa ${esc(lei(Math.abs(Math.round((p.total - p.acum) * 100) / 100)))} ${tot > 0 ? 'în plus' : 'în minus'}.`}</p>`
     + (l.length ? `<p>De unde vine diferența, cu TVA:</p><ul class="lst">${l.map(([v, t]) => `<li><b>${v > 0 ? '+' : '−'}${bani(v)}</b> ${t}</li>`).join('')}</ul>` : '');
 }
+// De ce suma „de plată” de pe factură diferă de costul cu care comparăm
+function dePlata(p, A) {
+  const s = r.totalPlata != null && r.totalLuna != null ? Math.round((r.totalPlata - r.totalLuna) * 100) / 100 : 0;
+  if (p.acum == null || r.scazut || Math.abs(s) <= 0.05) return '';
+  const cost = `Curentul consumat a costat însă ${esc(lei(p.acum))}, deci cu suma aceasta comparăm.`;
+  return `<p><b>De ce nu comparăm cu ${esc(lei(r.totalPlata))}?</b> Atât scrie „de plată” pe factură, ${s < 0 ? (f.sold < 0 ? `pentru că s-au scăzut ${esc(lei(-s))} pe care îi aveai deja la furnizor` : `după ce s-au scăzut ${esc(lei(-s))}`) : `pentru că sunt adunați și ${esc(lei(s))}, sume mai vechi sau suplimentare`}. ${cost}</p>`;
+}
 function bucati(p, A) {
   const P = p.parti, x = v => v.toLocaleString('ro-RO', { minimumFractionDigits: 3, maximumFractionDigits: 3 }), ca = p.mod === 'final';
   const R = [[P.tg ? 'Energia' : 'Energia, cu TG', 'doar curentul consumat'], ['Rețeaua', `distribuție, transport, sistem${P.tg ? ', TG' : ''}`], ['Taxe și contribuții', 'certificate verzi, cogenerare, acciză, CfD'], ['Abonament', 'împărțit la consumul tău'], ['Fără TVA', ''], ['TVA', ''], ['Prețul pentru 1 kWh', 'cu toate costurile și TVA']];
   const rd = R.map(([a, b], i) => (i === 3 && !(P.acum?.[3] > 0 || P.nou[3] > 0) ? '' : `<div role="row"${i === 4 || i === 6 ? ' class="tot"' : ''}><span role="rowheader">${a}${b ? `<small>${b}</small>` : ''}</span>${P.acum ? `<span role="cell">${x(P.acum[i])}</span>` : ''}<span role="cell">${x(P.nou[i])}</span></div>`)).join('');
   const bani = v => { const b = Math.round(Math.abs(v) * 1000) / 10; return `${b.toLocaleString('ro-RO', { maximumFractionDigits: 1 })} ${b === 1 ? 'ban' : b >= 20 && Number.isInteger(b) && (b % 100 > 19 || b % 100 === 0) ? 'de bani' : 'bani'}`; };
   const d = P.acum ? P.nou.map((v, i) => v - P.acum[i]) : null;
-  return `<h3 style="margin-top:20px">Din ce e format prețul pe 1 kWh</h3><div class="cmp${P.acum ? '' : ' unu'}" role="table" aria-label="Prețul pe 1 kWh, pe bucăți"><div role="row" class="cap3"><span role="columnheader">lei/kWh</span>${P.acum ? `<span role="columnheader">${A.veche ? 'Atunci' : 'Acum'}</span>` : ''}<span role="columnheader">În 2027</span></div>${rd}<div role="row" class="tot fac"><span role="rowheader">Factura întreagă, în lei<small>prețul pentru 1 kWh × ${A.consum} kWh</small></span>${P.acum ? `<span role="cell">${nr2(p.acum)}</span>` : ''}<span role="cell">${nr2(p.total)}</span></div></div>`
+  return `<h3 style="margin-top:20px">Din ce e format prețul pe 1 kWh</h3><div class="cmp${P.acum ? '' : ' unu'}" role="table" aria-label="Prețul pe 1 kWh, pe bucăți"><div role="row" class="cap3"><span role="columnheader">lei/kWh</span>${P.acum ? `<span role="columnheader">${A.veche ? 'Atunci' : 'Acum'}</span>` : ''}<span role="columnheader">În 2027</span></div>${rd}<div role="row" class="tot fac"><span role="rowheader">Costul consumului, în lei<small>prețul pentru 1 kWh × ${A.consum} kWh, fără sume vechi</small></span>${P.acum ? `<span role="cell">${nr2(p.acum)}</span>` : ''}<span role="cell">${nr2(p.total)}</span></div></div>`
     + (d ? cresteri(P, d, bani, p, A) : '')
     + `<p class="sm">Prețul energiei ${ca ? '' : 'din ofertă '}este doar o parte din ce plătești. TVA se calculează la toate, deci crește și el când cresc celelalte.</p>`;
 }
@@ -253,6 +260,7 @@ function tarifulMeu(A) {
   return (p ? `<div id="rez27" tabindex="-1"><p class="mut">Factura ta în 2027, la același consum</p><div class="mari">circa ${esc(lei(p.total))}</div>`
       + '<p class="mut sm"><b>De ce „circa”:</b> certificatele verzi și acciza pentru 2027 nu sunt încă sigure. Diferența ar trebui să fie foarte mică. Suma se schimbă și dacă statul schimbă TVA sau dacă tu consumi mai mult ori mai puțin.</p>'
       + (d != null ? `<p><b>${Math.abs(d) < 0.5 ? 'Aproape la fel' : `Cu ${esc(lei(Math.abs(d)))} mai ${d > 0 ? 'mult' : 'puțin'}`}</b> ${Math.abs(d) < 0.5 ? 'ca' : 'decât'} ${cand}, care a costat ${esc(lei(p.acum))}${p.faraAltele ? ', fără servicii separate și corecții' : ''}.</p>` : '')
+      + dePlata(p, A)
       + `<p>1 kWh te costă ${kw(p.fin)} cu TVA (${kw(p.fin / 1.21)} fără TVA)${p.acum != null ? `, față de ${kw(p.acum / f.consum)} acum`.replace('acum', A.veche ? 'atunci' : 'acum') : ''}. Calculul este pentru ${A.consum} kWh${p.ab ? ` și include abonamentul de ${esc(lei(p.ab * p.luni))}` : ''}.</p>`
       + (p.parti ? bucati(p, A) : '')
       + `<p class="mut sm">${p.vechi ? 'Am înlocuit în prețul tău tarifele din 2026 cu cele din 2027. ' : p.mod === 'final' ? 'Am folosit prețul exact cum l-ai scris. Dacă e calculat cu tarifele din 2026, factura iese puțin mai mare. ' : 'La prețul tău am adăugat TG, tarifele noi din zona ta, taxele și TVA de 21%. '}${A.abonament && !p.ab ? 'Factura ta are și abonament. Dacă îl ai și în 2027, scrie-l mai jos. ' : ''}Sumele vechi neplătite nu sunt incluse.</p>${A.numeZona ? `<p class="mut sm"><b>Zona ta de rețea:</b> ${esc(A.numeZona)}. ${manual ? 'Am aflat-o din județul ales de tine.' : 'Am aflat-o din rețeaua sau tariful de distribuție de pe factură, nu din adresa ta.'}</p>` : ''}</div>`
