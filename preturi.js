@@ -107,7 +107,7 @@ export function preturi(f, r) {
   }
   const grupe = {}; randuri.forEach((x, i) => { const k = ['serviciu', 'altceva', 'regularizare'].includes(x.tip) ? x.tip + i : x.tip; (grupe[k] ||= []).push(x); });
 
-  let zona = f.zona; const pd = randuri.filter(x => x.tip === 'distributie' && x.p); if (!zona && fel === 'curent' && pd.length === 1) { const g = TARIFE.filter(t => t.tip === 'distributie' && t.v.some(v => Math.abs(v - pd[0].p) < 0.0009)); if (g.length === 1) zona = g[0].zona; }
+  let zona = f.zona; const pd = randuri.filter(x => x.tip === 'distributie' && x.p); if (!zona && fel === 'curent' && pd.length) { const g = new Set(TARIFE.filter(t => t.tip === 'distributie' && pd.every(o => t.v.some(v => Math.abs(v - o.p) < 0.0009))).map(t => t.zona)); if (g.size === 1) zona = [...g][0]; }
   let efect = 0, efectFact = 0, complet = false; // efectFact: față de prețurile de pe factura aceasta
   const are = new Set(randuri.map(x => x.tip)), SEP = fel === 'gaz' ? { distributie: 'distribuția', transport: 'transportul', inmagazinare: 'înmagazinarea', acciza: 'acciza' } : { introducere: 'introducerea în rețea', distributie: 'distribuția', transport: 'transportul', sistem: 'serviciul de sistem', certificate: 'certificatele verzi', cogenerare: 'cogenerarea', cfd: 'CfD', acciza: 'acciza' };
   const cotaRand = xs => { const c = [...new Set(xs.map(x => x.cota).filter(c => c != null))]; return c.length === 1 ? c[0] : c.length ? null : r.cota; };
@@ -125,7 +125,7 @@ export function preturi(f, r) {
       const d = dic[tip] || COMUNE.altceva; [o.nume, o.ce, o.cine] = d;
       if (tip === 'serviciu' && fel === 'gaz') { o.nume = xs[0].nume; o.ce = 'Nu este gaz. Este un serviciu separat, cu preț fix, de exemplu pentru asistență sau verificări. Vezi în contract ce include și dacă îl mai vrei.'; }
       if (tip === 'limitare' && fel === 'gaz') { if (f.panaLa < '2026-04-01') [o.nume, o.ce] = GAZ_VECHI; o.extra = legeGaz(f.panaLa); }
-      if (tip === 'energie' && /oug/i.test(xs[0].nume || '')) o.ce = OUG;
+      if (tip === 'energie' && /oug|plafon/i.test(xs[0].nume || '')) o.ce = OUG;
       if (/refactur/i.test(xs[0].nume || '')) o.ce += ' „Refacturare” înseamnă, de obicei, că firma cumpără apa de la alt operator și îți trece mai departe costul.';
       if (peUm) {
         const qs = xs.reduce((s, x) => s + x.q, 0), qb = q > 0 && fel !== 'apa' ? q : qs, p = xs.length === 1 && tip !== 'limitare' ? xs[0].p : xs.reduce((s, x) => s + x.q * x.p, 0) / qb;
@@ -192,7 +192,7 @@ export function preturi(f, r) {
     const sus = st.filter(o => o.sch && o.d > 0).sort((x, y) => y.d - x.d).map(rand), jos = st.filter(o => o.sch && o.d < 0).sort((x, y) => x.d - y.d).map(rand), fix = st.filter(o => !o.sch).map(o => [o.nume, `Rămâne ${n(o.p, z(o))} lei/kWh.`, '', ordin(o.tip, zona)]);
     if (!complet) sus.unshift(['Distribuție', veche ? 'A crescut de la data facturii, diferit de la o zonă la alta. Pe factura aceasta nu am putut stabili zona.' : 'Crește cu 7% până la 13%, după zona ta. Pe factura aceasta nu am putut stabili zona.', '']);
     // plafonarea la curent s-a încheiat, deci reducerea de pe factura veche nu mai există
-    const plaf = -rd2(r.R.filter(x => x.tip === 'limitare').reduce((a, x) => a + x.v, 0)), ascuns = r.R.some(x => x.tip === 'energie' && /oug/i.test(x.nume || ''));
+    const plaf = -rd2(r.R.filter(x => x.tip === 'limitare').reduce((a, x) => a + x.v, 0)), ascuns = r.R.some(x => x.tip === 'energie' && /oug|plafon/i.test(x.nume || ''));
     if (plaf > 0) sus.unshift(['Plafonarea s-a încheiat', 'Pe factura ta, statul limita prețul și scădea această sumă. Regula s-a oprit la 30 iunie 2025.', b(plaf)]);
     // Nu calculăm un total: prețul energiei din 2027 nu este cunoscut.
     const vechiTva = r.cota && r.cota !== 0.21 ? n0(r.cota * 100) : '', plus = efectFact + Math.max(plaf, 0);

@@ -124,9 +124,9 @@ export function analizeaza(f, x = {}) {
   }
 
   // 5. prețul din contract
-  const en = R.filter(r => r.tip === 'energie' && r.q), pE = en.length ? sum(en, r => r.q * r.p) / (sum(en, r => r.q) || 1) : null;
+  const en = R.filter(r => r.tip === 'energie' && r.q), kE = sum(en, r => r.q), pE = en.length ? sum(en, r => r.q * r.p) / ((f.consum > 0 && kE > f.consum + 1 ? f.consum : kE) || 1) : null; // achiziția și furnizarea sunt pe aceiași kWh
   const scazut = R.find(r => r.tip === 'estimat')?.v || 0, pF = totalLuna && f.consum > 0 ? (totalLuna - scazut * (1 + cota)) / f.consum : null;
-  if (!estimat && obisnuita && pE) adauga('contract', NU, 'Prețul din contract', `Pe factură, energia costă ${pret(rot(pE, 5))}, fără TVA${R.some(r => r.tip === 'limitare') ? ' și înainte de plafonare' : ''}. ${R.some(r => r.tip === 'energie' && /oug/i.test(r.nume)) ? 'Este prețul plafonat prin lege, nu cel din contract.' : 'Compară-l cu cel din contract.'}`);
+  if (!estimat && obisnuita && pE) adauga('contract', NU, 'Prețul din contract', `Pe factură, energia costă ${pret(rot(pE, 5))}, fără TVA${R.some(r => r.tip === 'limitare') ? ' și înainte de plafonare' : ''}. ${R.some(r => r.tip === 'energie' && /oug|plafon/i.test(r.nume)) ? 'Este prețul plafonat prin lege, nu cel din contract.' : 'Compară-l cu cel din contract.'}`);
 
   // 6. tarifele oficiale
   if (!obisnuita) { /* la o corecție nu sunt tarife curente de comparat */ }

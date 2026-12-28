@@ -100,7 +100,7 @@ const TIPURI = [
   ['prosumator', /energielivrata|energieprodusa|compensarecantitativa/],
   ['reducere', /tichet|reducere|discount|bonus/],
   ['regularizare', /regulariz/],
-  ['energie', /energie(electrica)?activa|energieestimataanterior|pret(ul)?(de)?energie|componentade(furnizare|achizitie)|energieelectrica|energieconsumata/],
+  ['energie', /energie(electrica)?activa|energieestimataanterior|pret(ul)?(de)?energie|componenta(de)?(furnizare|achizitie)|energieelectrica|energieconsumata/],
 ];
 const tipDin = k => (TIPURI.find(([, r]) => r.test(k)) || [])[0];
 const eSubtotal = r => /^\d{0,2}(sub)?total/.test(r.k) || /subtotal|temeilegal|pretfinalfacturat/.test(r.k) || (/facturate?a?anterior/.test(r.k) && !bani(r.t).length)
@@ -376,6 +376,21 @@ export function citeste(pagini) {
         f.indexVechi = a; f.indexNou = b; f.constanta = 1;
         const ix = c.map(y => y.i), k = L.slice(Math.min(...ix), Math.max(...ix) + 4).map(r => r.k).join(' ');
         f.citire = /estimat/.test(k) ? (c.length > 2 && /citit/.test(k) ? 'partial' : 'estimat') : citire(k);
+      }
+    }
+  }
+  // tabelul Electrica: fiecare rând este rupt pe mai multe linii, cu indexul deasupra felului citirii
+  if (f.indexNou == null && f.consum) {
+    const h = L.findIndex(r => r.cel.some(c => /^index vechi\b/i.test(c.t)) && r.cel.some(c => /^index nou\b/i.test(c.t)));
+    if (h >= 0) {
+      const xv = L[h].cel.find(c => /^index vechi/i.test(c.t)).x, xn = L[h].cel.find(c => /^index nou/i.test(c.t)).x, lat = xn - xv;
+      const sf = L.findIndex((r, i) => i > h && (r.pagina !== L[h].pagina || /denumireelemente|pretunitar/.test(r.k))), T = L.slice(h + 1, sf < 0 ? h + 40 : sf).flatMap(r => r.cel);
+      const col = x => T.filter(c => c.x >= x - lat * 0.1 && c.x < x + lat * 0.75), nrs = C => C.filter(c => /^\d{1,3}(\.\d{3})+$|^\d{2,}$/.test(c.t)).map(c => +c.t.replace(/\./g, ''));
+      const V = nrs(col(xv)), N = nrs(col(xn)), a = Math.min(...V), b = Math.max(...N);
+      if (V.length && V.length === N.length && Math.abs(b - a - f.consum) < 1) {
+        f.indexVechi = a; f.indexNou = b; f.constanta = 1;
+        const fel = col(xn).map(c => citire(c.k || cheie(c.t))).filter(Boolean);
+        f.citire = fel.at(-1) === 'estimat' && fel.some(x => x !== 'estimat') ? 'partial' : fel.at(-1);
       }
     }
   }

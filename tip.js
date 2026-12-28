@@ -24,6 +24,7 @@ export function tipFactura(f, r) {
   if (f.doarRegularizare) return ['Factură de corecție', 'Nu plătești consum nou. Se corectează doar sume din facturi mai vechi.'];
   if (reg && est) return ['Regularizare și estimare', `O parte din consum este măsurată de contor, iar pentru ultimele zile este aproximativă.${scad}${cor}`];
   if (reg) return ['Factură de regularizare', `Consumul măsurat se compară cu ce ți s-a facturat înainte pe estimare. Plătești sau primești înapoi diferența, deci suma poate fi neobișnuit de mare sau de mică.${scad}${cor}`];
+  if (f.citire === 'partial') return ['Estimată în parte', `Contorul a fost citit, dar pentru ultimele zile consumul este aproximativ. Diferența se corectează la următoarea citire.${cor}`];
   if (est) return ['Factură estimată', `Contorul nu a fost citit, deci consumul este aproximativ. Diferența se corectează după citire.${cor}`];
   if (s.auto || f.citire === 'autocitit') return ['Index transmis de tine', `Consumul este calculat după indexul comunicat furnizorului, nu este estimat.${cor}`];
   if (s.cit || f.citire === 'citit') return ['Contor citit', `Consumul este cel măsurat de contor, nu este estimat.${cor}`];

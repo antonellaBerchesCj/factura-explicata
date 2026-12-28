@@ -164,8 +164,8 @@ function arata() {
   if (manual) $('fel').textContent += ', din cifrele tale';
   const tip = manual ? null : tipFactura(f, r);
   $('tip').hidden = !tip; $('tip').innerHTML = tip ? `<b>${esc(tip[0])}</b><span>${esc(tip[1])}</span>` : '';
-  const su = manual || f.fel ? null : TEXT_REGIM[f.universal || 'neclar'];
-  $('su').hidden = !su; $('su').className = f.universal === 'da' ? 'tare' : ''; $('su').innerHTML = su ? `<b>${esc(su[0])}</b><span>${esc(su[1])}</span>` : '';
+  const su = manual || f.fel ? null : TEXT_REGIM[f.universal || 'neclar'], suVechi = f.universal === 'da' && f.panaLa && f.panaLa < '2026-01-01' ? ' Factura este veche. Verifică pe una nouă dacă ești tot în serviciul universal.' : '';
+  $('su').hidden = !su; $('su').className = f.universal === 'da' ? 'tare' : ''; $('su').innerHTML = su ? `<b>${esc(su[0])}</b><span>${esc(su[1] + suVechi)}</span>` : '';
   $('total').textContent = r.totalPlata != null ? lei(r.totalPlata) : 'Nu am găsit suma';
   const vechi = r.totalPlata != null && r.totalLuna != null ? Math.round((r.totalPlata - r.totalLuna) * 100) / 100 : 0;
   // bani plătiți în plus sau în avans, scăzuți acum
