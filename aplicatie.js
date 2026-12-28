@@ -5,7 +5,7 @@ import { citesteGaz, analizeazaGaz, EXPLICATII_GAZ } from './gaz.js';
 import { inseamna, citesteBloc, analizeazaBloc, preturiBloc, EXPLICATII_BLOC, GRUPE_BLOC, CE_GRUPE_BLOC } from './bloc.js';
 import { preturi, detaliu } from './preturi.js';
 import { FELURI, CAMPURI, JUDETE, AJUTOR, MINIM, greseala, construieste, verificaManual } from './manual.js';
-import { tipScris, tipFactura } from './tip.js';
+import { tipScris, tipFactura, regim, TEXT_REGIM } from './tip.js';
 import { ACTUALIZAT } from './tarife.js';
 
 const $ = i => document.getElementById(i);
@@ -62,11 +62,11 @@ for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault(
 $('form').onsubmit = async e => {
   e.preventDefault(); if (!fisier) return;
   const b = $('genereaza'), al = ++rand; b.disabled = true; b.textContent = 'Citim factura…'; spune('');
-  try { const pg = await citestePdf(fisier), n = citesteOrice(pg); if (al !== rand) return; n.tipScris = tipScris(pg); if (n.tipScris?.est && !n.tipScris.reg && !n.citire) n.citire = 'estimat'; verificaTip(n); porneste(n); }
+  try { const pg = await citestePdf(fisier), n = citesteOrice(pg); if (al !== rand) return; n.tipScris = tipScris(pg); n.universal = regim(pg, n); if (n.tipScris?.est && !n.tipScris.reg && !n.citire) n.citire = 'estimat'; verificaTip(n); porneste(n); }
   catch (er) { if (al === rand) { $('rez').hidden = true; $('intro').hidden = false; spune(er instanceof Oprire ? er.message : 'Factura nu a putut fi citită. Verifică dacă este PDF-ul original de la furnizor.'); } if (!(er instanceof Oprire)) console.error(er.message); }
   finally { b.disabled = !fisier; b.textContent = 'Generează explicația'; }
 };
-$('exemplu').onclick = async () => { rand++; const { EXEMPLU } = await import('./exemplu.js'); spune(''); porneste(citeste(EXEMPLU), { exemplu: true }); };
+$('exemplu').onclick = async () => { rand++; const { EXEMPLU } = await import('./exemplu.js'); spune(''); const n = citeste(EXEMPLU); n.universal = regim(EXEMPLU, n); porneste(n, { exemplu: true }); };
 $('manual').onclick = () => { rand++; spune(''); porneste({ randuri: [] }, { manual: true }); };
 function ajutor() {
   const ap = eApa(f), ga = eGaz(f), bl = eBloc(f);
@@ -164,6 +164,8 @@ function arata() {
   if (manual) $('fel').textContent += ', din cifrele tale';
   const tip = manual ? null : tipFactura(f, r);
   $('tip').hidden = !tip; $('tip').innerHTML = tip ? `<b>${esc(tip[0])}</b><span>${esc(tip[1])}</span>` : '';
+  const su = manual || f.fel ? null : TEXT_REGIM[f.universal || 'neclar'];
+  $('su').hidden = !su; $('su').className = f.universal === 'da' ? 'tare' : ''; $('su').innerHTML = su ? `<b>${esc(su[0])}</b><span>${esc(su[1])}</span>` : '';
   $('total').textContent = r.totalPlata != null ? lei(r.totalPlata) : 'Nu am găsit suma';
   const vechi = r.totalPlata != null && r.totalLuna != null ? Math.round((r.totalPlata - r.totalLuna) * 100) / 100 : 0;
   // bani plătiți în plus sau în avans, scăzuți acum
@@ -230,4 +232,4 @@ const nr2 = n => n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFr
 
 // ---------- copiere ----------
 async function copiaza(b, t) { const v = b.dataset.t ||= b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiat'; } catch { b.textContent = 'Nu s-a putut copia'; } setTimeout(() => { b.textContent = v; }, 2000); }
-$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, $('tip').hidden ? '' : `${$('tip').firstChild.textContent}. ${$('tip').lastChild.textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));
+$('crez').onclick = e => copiaza(e.currentTarget, [`Factura de ${FEL(f)}: ${$('ctx').textContent}`, $('tip').hidden ? '' : `${$('tip').firstChild.textContent}. ${$('tip').lastChild.textContent}`, $('su').hidden ? '' : `${$('su').firstChild.textContent}. ${$('su').lastChild.textContent}`, `De plată: ${$('total').textContent}. ${$('fraza').textContent}`, '', ...r.R.map(a => `- ${explica(a)[0]}: ${lei(a.v)}`), r.tva != null ? `- TVA: ${lei(r.tva)}` : '', '', $('tver').textContent, ...r.C.filter(c => c.stare === 'verifica').map(c => `- ${c.titlu}: ${c.text}`)].join('\n'));

@@ -20,7 +20,8 @@ export const EXEMPLU = [[
 ["200 kWh",420,696,35,8],
 ["Cod de bare pentru total de plată: 326,50 lei",40,683,179,8],
 ["Perioadă comunicare index: 20.12.2026 - 25.12.2026",40,670,214,8],
-["Operator de distribuție: Distribuție Energie Electrică România S.A.",40,657,265,8]
+["Operator de distribuție: Distribuție Energie Electrică România S.A.",40,657,265,8],
+["Tip ofertă: piața concurențială",40,644,130,8]
 ], [
 ["Nr.",30,800,10,7],
 ["Denumire servicii facturate",50,800,96,7],
