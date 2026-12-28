@@ -219,11 +219,14 @@ export function preturi(f, r) {
 
 // Cât ar costa aceeași factură în 2027, la prețul scris de om. f.meu27 = { mod: 'final' | 'energie', pret, ab }
 function personal27(f, r, zona, are, complet) {
-  const { mod, pret, ab = 0 } = f.meu27, q = f.consum, TVA27 = 0.21, rot2 = x => Math.round(x * 100) / 100;
-  // introducerea în rețea se adaugă doar dacă factura o arată separat; altfel este în prețul energiei
-  const reg = complet ? [...(are.has('introducere') ? ['introducere'] : []), 'distributie', 'transport', 'sistem', 'certificate', 'cogenerare', 'cfd', 'acciza'].reduce((s, t) => s + tarifePentru(t, ...AN, zona)[0].v[0], 0) : null;
+  const { mod, ab = 0, cuTG } = f.meu27, q = f.consum, TVA27 = 0.21, rot2 = x => Math.round(x * 100) / 100, t27 = t => tarifePentru(t, ...AN, zona)[0].v[0];
+  // Prețul scris cu TG inclus are, în ofertele de acum, TG din 2026. Îl scoatem și adăugăm mereu TG din 2027.
+  const TG = t27('introducere'), TG26 = tarifePentru('introducere', '2026-12-01', '2026-12-31')[0].v[0], pret = mod === 'energie' && cuTG ? f.meu27.pret - TG26 : f.meu27.pret;
+  const reg = complet ? TG + ['distributie', 'transport', 'sistem', 'certificate', 'cogenerare', 'cfd', 'acciza'].reduce((s, t) => s + t27(t), 0) : null;
   if (mod === 'energie' && reg == null) return null;
-  const fin = mod === 'energie' ? (pret + reg) * (1 + TVA27) : pret, energie = mod === 'energie' ? pret : reg != null ? fin / (1 + TVA27) - reg : null;
+  const fin = mod === 'energie' ? (pret + reg) * (1 + TVA27) : pret, fara = mod === 'energie' ? pret : reg != null ? fin / (1 + TVA27) - reg : null;
+  // dacă factura nu arată TG separat, el este în prețul energiei, deci comparăm cu tot cu TG
+  const energie = fara == null ? null : Math.round((fara + (are.has('introducere') ? 0 : TG)) * 1e5) / 1e5;
   const luni = f.deLa && f.panaLa ? Math.max(1, Math.round(((Date.parse(f.panaLa) - Date.parse(f.deLa)) / 864e5 + 1) / 30.4)) : 1, total = rot2(q * fin + ab * luni);
   // costul de acum, fără servicii separate și corecții, ca să comparăm același lucru
   const alt = r.R.filter(x => x.tip === 'serviciu' || (ALTELE.includes(x.tip) && x.tip !== 'estimat')), poate = r.pF > 0 && r.cota != null && !f.facturatAnterior;
